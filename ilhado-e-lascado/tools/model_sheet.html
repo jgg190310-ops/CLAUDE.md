@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>@font-face{font-family:Anton;src:url(../fonts/Anton.woff2)}@font-face{font-family:Lilita;src:url(../fonts/LilitaOne.woff2)}html,body{margin:0;background:#fff}</style></head><body>
+<svg id="stage" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080"></svg>
+<script src="../src/util.js"></script><script src="../src/character.js"></script><script src="../src/overlay.js"></script>
+<script>
+document.fonts.load('40px Anton').then(()=>document.fonts.load('40px Lilita')).then(()=>{
+const {person, LOOKS, wetLook} = CH; const R = LOOKS.robson, RW = wetLook(R);
+const T = (x,y,txt,size=34,c='#161616',a='middle') => `<text x="${x}" y="${y}" text-anchor="${a}" font-family="Anton" font-size="${size}" fill="${c}">${txt}</text>`;
+let s = U.rect(0,0,1920,1080,'#f4efe6') + U.rect(0,0,1920,96,'#161616');
+s += `<text x="40" y="70" font-family="Lilita" font-size="58" fill="#ffd23f">ROBSON</text>` + T(300,68,'ILHADO E LASCADO • FOLHA DO PERSONAGEM',40,'#ffffff','start');
+s += U.rect(0,96,1920,8,'#f58a24');
+const t = 0.5;
+// corpo inteiro
+s += person({look:R, x:230, y:900, s:0.9, t, props:{chain:true, sunglasses:'head'}, face:{eyes:'dot', mouth:'smile', brows:[-4,2], blink:false}});
+s += person({look:R, facing:'back', x:560, y:900, s:0.9, t});
+s += person({look:RW, x:890, y:900, s:0.9, t, props:{wet:true, bird:{pop:1}}, face:{eyes:'half', mouth:'frown', brows:[14,2], blink:false}});
+s += T(230,975,'FESTA (EP. 1)') + T(560,975,'COSTAS') + T(890,975,'NA ILHA (MOLHADO)');
+s += T(230,1015,'capuz laranja • short verde • tênis branco',22,'#6b6b6b') + T(890,1015,'cabelo de ninho + passarinho',22,'#6b6b6b');
+// expressões
+const ex = [['FELIZ',{eyes:'happy',mouth:'laugh',brows:[-8,4]}],['PAVOR',{eyes:'shock',mouth:'scream',brows:[22,12],lines:true}],['IH... DEU RUIM',{eyes:'wide',mouth:'wavy',brows:[4,2],sweat:1}],
+  ['TONTO',{eyes:'spiral',mouth:'wavy',brows:[10,0]}],['TRISTE',{eyes:'closed',mouth:'frown',brows:[20,4],tears:true}],['GRITANDO',{eyes:'squint',mouth:'scream',brows:[-6,8]}]];
+ex.forEach(([name,face],i)=>{
+  const cx = 1250 + (i%3)*250, cy = 330 + Math.floor(i/3)*330;
+  s += U.circ(cx, cy, 120, '#ffffff', {opacity:0.7});
+  s += U.g(U.g(person({look:R, x:0, y:0, s:1, t, shadow:false, face:{...face, blink:false}, props:{}}), {'clip-path':'url(#headClip)'}), {transform:`translate(${cx} ${cy}) scale(0.62) translate(0 598)`});
+  s += T(cx, cy + 165, name, 30);
+});
+s = `<defs><clipPath id="headClip"><rect x="-260" y="-800" width="520" height="350"/></clipPath></defs>` + s;
+s += T(1500,165,'EXPRESSÕES',38);
+// paleta
+const pal = [['#dba57c','PELE'],['#3d2417','CABELO'],['#f58a24','CAPUZ'],['#2fa35a','SHORT'],['#ffffff','TÊNIS'],['#f7c548','CORRENTE']];
+pal.forEach(([c,n],i)=>{ s += U.circ(1180+i*110, 990, 30, c, {stroke:'#161616','stroke-width':3}) + T(1180+i*110, 1045, n, 20); });
+document.getElementById('stage').innerHTML = s; window.done = true;
+});
+</script></body></html>

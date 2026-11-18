@@ -1,0 +1,469 @@
+{
+ "duration": 119.8,
+ "beds": [
+  {
+   "name": "party_funk",
+   "t0": 0,
+   "t1": 26.95,
+   "gain_db": -7,
+   "fade_in": 0.05,
+   "fade_out": 0.03,
+   "muffle": [
+    [
+     15.649999999999999,
+     21.1
+    ]
+   ]
+  },
+  {
+   "name": "sea_calm",
+   "t0": 0,
+   "t1": 23.1,
+   "gain_db": -20,
+   "fade_in": 0.5,
+   "fade_out": 1.5
+  },
+  {
+   "name": "wind",
+   "t0": 22.6,
+   "t1": 59.8,
+   "gain_db": -13,
+   "fade_in": 2,
+   "fade_out": 0.3,
+   "ramp": [
+    0.3,
+    1
+   ]
+  },
+  {
+   "name": "rain",
+   "t0": 23.7,
+   "t1": 59.8,
+   "gain_db": -15,
+   "fade_in": 1.5,
+   "fade_out": 0.3
+  },
+  {
+   "name": "storm_tension",
+   "t0": 27.3,
+   "t1": 59.4,
+   "gain_db": -11,
+   "fade_in": 0.8,
+   "fade_out": 0.6,
+   "ramp": [
+    0.4,
+    1
+   ]
+  },
+  {
+   "name": "ocean_rough",
+   "t0": 39.1,
+   "t1": 59.8,
+   "gain_db": -12,
+   "fade_in": 0.5,
+   "fade_out": 0.3
+  },
+  {
+   "name": "beach_waves",
+   "t0": 59.8,
+   "t1": 93.6,
+   "gain_db": -15,
+   "fade_in": 1.2,
+   "fade_out": 1
+  },
+  {
+   "name": "island_ukulele",
+   "t0": 64.7,
+   "t1": 87.9,
+   "gain_db": -15,
+   "fade_in": 0.8,
+   "fade_out": 1
+  },
+  {
+   "name": "jungle",
+   "t0": 87.4,
+   "t1": 110.3,
+   "gain_db": -16,
+   "fade_in": 1,
+   "fade_out": 1.5
+  },
+  {
+   "name": "island_ukulele",
+   "t0": 97.4,
+   "t1": 102.2,
+   "gain_db": -15,
+   "fade_in": 0.4,
+   "fade_out": 0.5
+  },
+  {
+   "name": "mystery_drone",
+   "t0": 88.9,
+   "t1": 111,
+   "gain_db": -11,
+   "fade_in": 2,
+   "fade_out": 0.8,
+   "ramp": [
+    0.2,
+    1
+   ]
+  },
+  {
+   "name": "outro_tune",
+   "t0": 111.9,
+   "t1": 119.8,
+   "gain_db": -11,
+   "fade_in": 0.3,
+   "fade_out": 0.8
+  }
+ ],
+ "sfx": [
+  {
+   "name": "logo_hit",
+   "t": 0,
+   "gain_db": -4
+  },
+  {
+   "name": "whoosh",
+   "t": 2.45,
+   "gain_db": -10
+  },
+  {
+   "name": "pop",
+   "t": 12.1,
+   "gain_db": -6
+  },
+  {
+   "name": "shutter",
+   "t": 15.65,
+   "gain_db": -4
+  },
+  {
+   "name": "whoosh",
+   "t": 16.15,
+   "gain_db": -12
+  },
+  {
+   "name": "thunder",
+   "t": 25.15,
+   "gain_db": -2
+  },
+  {
+   "name": "record_scratch",
+   "t": 26.95,
+   "gain_db": -1
+  },
+  {
+   "name": "pop",
+   "t": 28.8,
+   "gain_db": -6
+  },
+  {
+   "name": "whoosh",
+   "t": 32.5,
+   "gain_db": -16
+  },
+  {
+   "name": "sting_dun",
+   "t": 34,
+   "gain_db": -1
+  },
+  {
+   "name": "boing",
+   "t": 36,
+   "gain_db": -14
+  },
+  {
+   "name": "pop",
+   "t": 36.3,
+   "gain_db": -6
+  },
+  {
+   "name": "damage",
+   "t": 36.5,
+   "gain_db": -6
+  },
+  {
+   "name": "wave_crash",
+   "t": 38.6,
+   "gain_db": 0
+  },
+  {
+   "name": "whoosh",
+   "t": 40.6,
+   "gain_db": -8
+  },
+  {
+   "name": "whoosh",
+   "t": 41,
+   "gain_db": -10
+  },
+  {
+   "name": "damage",
+   "t": 41.4,
+   "gain_db": -6
+  },
+  {
+   "name": "whoosh",
+   "t": 41.6,
+   "gain_db": -8
+  },
+  {
+   "name": "thunder",
+   "t": 41.7,
+   "gain_db": -4
+  },
+  {
+   "name": "whoosh",
+   "t": 42.2,
+   "gain_db": -10
+  },
+  {
+   "name": "whoosh",
+   "t": 42.9,
+   "gain_db": -10
+  },
+  {
+   "name": "whoosh",
+   "t": 43.7,
+   "gain_db": -10
+  },
+  {
+   "name": "whoosh",
+   "t": 44.1,
+   "gain_db": -9
+  },
+  {
+   "name": "power_down",
+   "t": 44.65,
+   "gain_db": -3
+  },
+  {
+   "name": "thunder",
+   "t": 45.8,
+   "gain_db": -5
+  },
+  {
+   "name": "cloth_flap",
+   "t": 47,
+   "gain_db": -6,
+   "dur": 4.1
+  },
+  {
+   "name": "thunder",
+   "t": 47.9,
+   "gain_db": -5
+  },
+  {
+   "name": "damage",
+   "t": 48.4,
+   "gain_db": -6
+  },
+  {
+   "name": "wave_crash",
+   "t": 50.6,
+   "gain_db": -2
+  },
+  {
+   "name": "falling_whistle",
+   "t": 51.4,
+   "gain_db": -5
+  },
+  {
+   "name": "damage",
+   "t": 51.7,
+   "gain_db": -6
+  },
+  {
+   "name": "splash",
+   "t": 52.6,
+   "gain_db": -3
+  },
+  {
+   "name": "bubbles",
+   "t": 54.1,
+   "gain_db": -8,
+   "dur": 1.2
+  },
+  {
+   "name": "damage",
+   "t": 54.9,
+   "gain_db": -6
+  },
+  {
+   "name": "thunder",
+   "t": 55.4,
+   "gain_db": -6
+  },
+  {
+   "name": "bubbles",
+   "t": 56.2,
+   "gain_db": -6,
+   "dur": 1.4
+  },
+  {
+   "name": "iris_out",
+   "t": 58.4,
+   "gain_db": -3
+  },
+  {
+   "name": "seagull",
+   "t": 60.4,
+   "gain_db": -8
+  },
+  {
+   "name": "seagull",
+   "t": 62.4,
+   "gain_db": -6
+  },
+  {
+   "name": "glitch",
+   "t": 62.4,
+   "gain_db": -10
+  },
+  {
+   "name": "crab_steps",
+   "t": 65.2,
+   "gain_db": -10,
+   "dur": 2.2
+  },
+  {
+   "name": "pop",
+   "t": 68.75,
+   "gain_db": -6
+  },
+  {
+   "name": "chirp",
+   "t": 68.9,
+   "gain_db": -4
+  },
+  {
+   "name": "damage",
+   "t": 68.9,
+   "gain_db": -6
+  },
+  {
+   "name": "chirp",
+   "t": 69.7,
+   "gain_db": -6
+  },
+  {
+   "name": "boing",
+   "t": 71.6,
+   "gain_db": -12
+  },
+  {
+   "name": "pop",
+   "t": 73.8,
+   "gain_db": -6
+  },
+  {
+   "name": "crickets",
+   "t": 76.2,
+   "gain_db": -6,
+   "dur": 1.8
+  },
+  {
+   "name": "whoosh",
+   "t": 76.4,
+   "gain_db": -16
+  },
+  {
+   "name": "seagull",
+   "t": 79,
+   "gain_db": -10
+  },
+  {
+   "name": "pop",
+   "t": 83.6,
+   "gain_db": -6
+  },
+  {
+   "name": "slap",
+   "t": 83.95,
+   "gain_db": -4
+  },
+  {
+   "name": "whoosh",
+   "t": 90.6,
+   "gain_db": -14
+  },
+  {
+   "name": "sad_trombone",
+   "t": 96.35,
+   "gain_db": -3
+  },
+  {
+   "name": "damage",
+   "t": 96.65,
+   "gain_db": -6
+  },
+  {
+   "name": "chirp",
+   "t": 97.1,
+   "gain_db": -10
+  },
+  {
+   "name": "whoosh",
+   "t": 98.75,
+   "gain_db": -10
+  },
+  {
+   "name": "pin_drop",
+   "t": 99.1,
+   "gain_db": -4
+  },
+  {
+   "name": "heartbeat",
+   "t": 102.2,
+   "gain_db": -6,
+   "dur": 3.6
+  },
+  {
+   "name": "rustle",
+   "t": 104.6,
+   "gain_db": -8,
+   "dur": 1
+  },
+  {
+   "name": "rustle",
+   "t": 106,
+   "gain_db": -4,
+   "dur": 1.4
+  },
+  {
+   "name": "horror_sting",
+   "t": 107.85,
+   "gain_db": -1
+  },
+  {
+   "name": "logo_hit",
+   "t": 110.8,
+   "gain_db": -10
+  },
+  {
+   "name": "whoosh",
+   "t": 111.95,
+   "gain_db": -10
+  },
+  {
+   "name": "ui_click",
+   "t": 112.7,
+   "gain_db": -4
+  },
+  {
+   "name": "ui_click",
+   "t": 113.1,
+   "gain_db": -4
+  },
+  {
+   "name": "ui_click",
+   "t": 113.5,
+   "gain_db": -4
+  },
+  {
+   "name": "pop",
+   "t": 114.4,
+   "gain_db": -8
+  }
+ ]
+}

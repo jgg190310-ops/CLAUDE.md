@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ilhado e Lascado — Episódio 1</title>
+<style>
+  @font-face { font-family: Anton; src: url(fonts/Anton.woff2) format('woff2'); }
+  @font-face { font-family: Lilita; src: url(fonts/LilitaOne.woff2) format('woff2'); }
+  html, body { margin: 0; background: #0d0d0f; color: #eee; font: 14px system-ui, sans-serif; }
+  #stage { display: block; width: 1080px; height: 1920px; background: #000; }
+  body.preview { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px; }
+  body.preview #stage { width: auto; height: calc(100vh - 90px); aspect-ratio: 9 / 16; border-radius: 12px; }
+  #ui { display: none; gap: 10px; align-items: center; width: min(560px, 95vw); }
+  body.preview #ui { display: flex; }
+  #ui input[type=range] { flex: 1; }
+  #ui button { background: #f6c400; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+  #time { font-variant-numeric: tabular-nums; min-width: 110px; text-align: right; }
+</style>
+</head>
+<body>
+<svg id="stage" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920"></svg>
+<div id="ui">
+  <button id="play">▶︎ Play</button>
+  <input id="scrub" type="range" min="0" max="1000" value="0">
+  <span id="time">0.0s</span>
+</div>
+<audio id="audio" src="out/trilha.wav" preload="auto"></audio>
+<script src="src/util.js"></script>
+<script src="src/character.js"></script>
+<script src="src/props.js"></script>
+<script src="src/overlay.js"></script>
+<script src="src/scenes.js"></script>
+<script src="src/scenes_beach.js"></script>
+<script src="src/episode1.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
