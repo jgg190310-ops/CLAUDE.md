@@ -20,6 +20,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
   fs.writeFileSync(path.join(root, 'out/cues.json'), JSON.stringify(await probe.evaluate(() => window.EPISODE.cues()), null, 1));
   fs.writeFileSync(path.join(root, 'out/ep01_legendas.srt'), await probe.evaluate(() => window.EPISODE.srt()));
   await probe.close();
+  if (process.argv.includes('--only-cues')) { await browser.close(); console.log('cues.json e legendas exportados'); return; }
   const t0 = +arg('from', 0), t1 = +arg('to', dur);
   const n0 = Math.round(t0 * fps), n1 = Math.round(t1 * fps);
   const total = n1 - n0;

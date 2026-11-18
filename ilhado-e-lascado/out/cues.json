@@ -5,7 +5,7 @@
    "name": "party_funk",
    "t0": 0,
    "t1": 26.95,
-   "gain_db": -7,
+   "gain_db": -9,
    "fade_in": 0.05,
    "fade_out": 0.03,
    "muffle": [
@@ -19,7 +19,7 @@
    "name": "sea_calm",
    "t0": 0,
    "t1": 23.1,
-   "gain_db": -20,
+   "gain_db": -16,
    "fade_in": 0.5,
    "fade_out": 1.5
   },
@@ -27,7 +27,7 @@
    "name": "wind",
    "t0": 22.6,
    "t1": 59.8,
-   "gain_db": -13,
+   "gain_db": -10,
    "fade_in": 2,
    "fade_out": 0.3,
    "ramp": [
@@ -39,7 +39,7 @@
    "name": "rain",
    "t0": 23.7,
    "t1": 59.8,
-   "gain_db": -15,
+   "gain_db": -12,
    "fade_in": 1.5,
    "fade_out": 0.3
   },
@@ -47,7 +47,7 @@
    "name": "storm_tension",
    "t0": 27.3,
    "t1": 59.4,
-   "gain_db": -11,
+   "gain_db": -8,
    "fade_in": 0.8,
    "fade_out": 0.6,
    "ramp": [
@@ -67,7 +67,7 @@
    "name": "beach_waves",
    "t0": 59.8,
    "t1": 93.6,
-   "gain_db": -15,
+   "gain_db": -10,
    "fade_in": 1.2,
    "fade_out": 1
   },
@@ -75,7 +75,7 @@
    "name": "island_ukulele",
    "t0": 64.7,
    "t1": 87.9,
-   "gain_db": -15,
+   "gain_db": -8,
    "fade_in": 0.8,
    "fade_out": 1
   },
@@ -83,7 +83,7 @@
    "name": "jungle",
    "t0": 87.4,
    "t1": 110.3,
-   "gain_db": -16,
+   "gain_db": -10,
    "fade_in": 1,
    "fade_out": 1.5
   },
@@ -91,7 +91,7 @@
    "name": "island_ukulele",
    "t0": 97.4,
    "t1": 102.2,
-   "gain_db": -15,
+   "gain_db": -8,
    "fade_in": 0.4,
    "fade_out": 0.5
   },
@@ -99,7 +99,7 @@
    "name": "mystery_drone",
    "t0": 88.9,
    "t1": 111,
-   "gain_db": -11,
+   "gain_db": -7,
    "fade_in": 2,
    "fade_out": 0.8,
    "ramp": [
@@ -111,7 +111,7 @@
    "name": "outro_tune",
    "t0": 111.9,
    "t1": 119.8,
-   "gain_db": -11,
+   "gain_db": -9,
    "fade_in": 0.3,
    "fade_out": 0.8
   }

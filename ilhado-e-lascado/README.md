@@ -39,6 +39,8 @@ python3 audio/soundtrack.py out/cues.json out/trilha.wav
 ffmpeg -i out/ep01_video.mp4 -i out/trilha.wav -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart out/ep01.mp4
 ```
 
+Só a lista de sons e as legendas (sem quadros): `node tools/render.cjs --only-cues`.
+
 Prévia rápida de um quadro: `node tools/frames.cjs <pasta> crash:2.5 lying:5.0` (plano:segundo).
 
 ## Próximo episódio

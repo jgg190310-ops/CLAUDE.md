@@ -105,18 +105,18 @@ const EP = (() => {
 
   // trilha (camas contínuas) — tempos absolutos
   const BEDS = [
-    { name: 'party_funk', t0: 0, t1: at('storm', 5.85), gain_db: -7, fade_in: 0.05, fade_out: 0.03, muffle: [[at('freeze', 0.45), at('freeze', 5.9)]] },
-    { name: 'sea_calm', t0: 0, t1: at('storm', 2.0), gain_db: -20, fade_in: 0.5, fade_out: 1.5 },
-    { name: 'wind', t0: at('storm', 1.5), t1: at('water', 6.0), gain_db: -13, fade_in: 2.0, fade_out: 0.3, ramp: [0.3, 1.0] },
-    { name: 'rain', t0: at('storm', 2.6), t1: at('water', 6.0), gain_db: -15, fade_in: 1.5, fade_out: 0.3 },
-    { name: 'storm_tension', t0: at('storm', 6.2), t1: at('water', 5.6), gain_db: -11, fade_in: 0.8, fade_out: 0.6, ramp: [0.4, 1.0] },
+    { name: 'party_funk', t0: 0, t1: at('storm', 5.85), gain_db: -9, fade_in: 0.05, fade_out: 0.03, muffle: [[at('freeze', 0.45), at('freeze', 5.9)]] },
+    { name: 'sea_calm', t0: 0, t1: at('storm', 2.0), gain_db: -16, fade_in: 0.5, fade_out: 1.5 },
+    { name: 'wind', t0: at('storm', 1.5), t1: at('water', 6.0), gain_db: -10, fade_in: 2.0, fade_out: 0.3, ramp: [0.3, 1.0] },
+    { name: 'rain', t0: at('storm', 2.6), t1: at('water', 6.0), gain_db: -12, fade_in: 1.5, fade_out: 0.3 },
+    { name: 'storm_tension', t0: at('storm', 6.2), t1: at('water', 5.6), gain_db: -8, fade_in: 0.8, fade_out: 0.6, ramp: [0.4, 1.0] },
     { name: 'ocean_rough', t0: at('crash', 0.5), t1: at('water', 6.0), gain_db: -12, fade_in: 0.5, fade_out: 0.3 },
-    { name: 'beach_waves', t0: at('wake', 0.0), t1: at('forest', 6.2), gain_db: -15, fade_in: 1.2, fade_out: 1.0 },
-    { name: 'island_ukulele', t0: at('lying', 0.3), t1: at('forest', 0.5), gain_db: -15, fade_in: 0.8, fade_out: 1.0 },
-    { name: 'jungle', t0: at('forest', 0.0), t1: at('eyes', 4.5), gain_db: -16, fade_in: 1.0, fade_out: 1.5 },
-    { name: 'island_ukulele', t0: at('dignity', 3.8), t1: at('map', 3.6), gain_db: -15, fade_in: 0.4, fade_out: 0.5 },
-    { name: 'mystery_drone', t0: at('forest', 1.5), t1: at('eyes', 5.2), gain_db: -11, fade_in: 2.0, fade_out: 0.8, ramp: [0.2, 1.0] },
-    { name: 'outro_tune', t0: at('next', 0.1), t1: DUR, gain_db: -11, fade_in: 0.3, fade_out: 0.8 },
+    { name: 'beach_waves', t0: at('wake', 0.0), t1: at('forest', 6.2), gain_db: -10, fade_in: 1.2, fade_out: 1.0 },
+    { name: 'island_ukulele', t0: at('lying', 0.3), t1: at('forest', 0.5), gain_db: -8, fade_in: 0.8, fade_out: 1.0 },
+    { name: 'jungle', t0: at('forest', 0.0), t1: at('eyes', 4.5), gain_db: -10, fade_in: 1.0, fade_out: 1.5 },
+    { name: 'island_ukulele', t0: at('dignity', 3.8), t1: at('map', 3.6), gain_db: -8, fade_in: 0.4, fade_out: 0.5 },
+    { name: 'mystery_drone', t0: at('forest', 1.5), t1: at('eyes', 5.2), gain_db: -7, fade_in: 2.0, fade_out: 0.8, ramp: [0.2, 1.0] },
+    { name: 'outro_tune', t0: at('next', 0.1), t1: DUR, gain_db: -9, fade_in: 0.3, fade_out: 0.8 },
   ];
   function cues() {
     const sfx = [];

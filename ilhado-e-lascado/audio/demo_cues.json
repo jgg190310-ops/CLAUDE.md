@@ -1,0 +1,273 @@
+{
+ "duration": 125.64,
+ "beds": [
+  {
+   "name": "party_funk",
+   "t0": 0.0,
+   "t1": 6.0,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5,
+   "muffle": [
+    [
+     3.0,
+     4.5
+    ]
+   ]
+  },
+  {
+   "name": "sea_calm",
+   "t0": 6.5,
+   "t1": 12.5,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5
+  },
+  {
+   "name": "wind",
+   "t0": 13.0,
+   "t1": 19.0,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5,
+   "ramp": [
+    0.3,
+    1.0
+   ]
+  },
+  {
+   "name": "rain",
+   "t0": 19.5,
+   "t1": 25.5,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5
+  },
+  {
+   "name": "storm_tension",
+   "t0": 26.0,
+   "t1": 32.0,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5
+  },
+  {
+   "name": "ocean_rough",
+   "t0": 32.5,
+   "t1": 38.5,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5
+  },
+  {
+   "name": "beach_waves",
+   "t0": 39.0,
+   "t1": 45.0,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5
+  },
+  {
+   "name": "island_ukulele",
+   "t0": 45.5,
+   "t1": 51.5,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5
+  },
+  {
+   "name": "jungle",
+   "t0": 52.0,
+   "t1": 58.0,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5
+  },
+  {
+   "name": "mystery_drone",
+   "t0": 58.5,
+   "t1": 64.5,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5,
+   "ramp": [
+    0.3,
+    1.0
+   ]
+  },
+  {
+   "name": "outro_tune",
+   "t0": 65.0,
+   "t1": 71.0,
+   "gain_db": 0,
+   "fade_in": 0.3,
+   "fade_out": 0.5
+  }
+ ],
+ "sfx": [
+  {
+   "name": "whoosh",
+   "t": 71.5,
+   "gain_db": 0
+  },
+  {
+   "name": "pop",
+   "t": 72.45,
+   "gain_db": 0,
+   "pan": -0.3
+  },
+  {
+   "name": "shutter",
+   "t": 73.05,
+   "gain_db": 0,
+   "pan": 0.3
+  },
+  {
+   "name": "thunder",
+   "t": 73.77,
+   "gain_db": 0
+  },
+  {
+   "name": "record_scratch",
+   "t": 77.47,
+   "gain_db": 0,
+   "pan": -0.3
+  },
+  {
+   "name": "sting_dun",
+   "t": 78.57,
+   "gain_db": 0,
+   "pan": 0.3
+  },
+  {
+   "name": "wave_crash",
+   "t": 81.27,
+   "gain_db": 0
+  },
+  {
+   "name": "power_down",
+   "t": 84.97,
+   "gain_db": 0,
+   "pan": -0.3
+  },
+  {
+   "name": "cloth_flap",
+   "t": 86.47,
+   "gain_db": 0,
+   "dur": 2.5,
+   "pan": 0.3
+  },
+  {
+   "name": "falling_whistle",
+   "t": 89.47,
+   "gain_db": 0
+  },
+  {
+   "name": "splash",
+   "t": 91.17,
+   "gain_db": 0,
+   "pan": -0.3
+  },
+  {
+   "name": "bubbles",
+   "t": 92.97,
+   "gain_db": 0,
+   "dur": 2.5,
+   "pan": 0.3
+  },
+  {
+   "name": "iris_out",
+   "t": 95.97,
+   "gain_db": 0
+  },
+  {
+   "name": "seagull",
+   "t": 97.27,
+   "gain_db": 0,
+   "pan": -0.3
+  },
+  {
+   "name": "chirp",
+   "t": 98.97,
+   "gain_db": 0,
+   "pan": 0.3
+  },
+  {
+   "name": "crab_steps",
+   "t": 99.97,
+   "gain_db": 0,
+   "dur": 2.5
+  },
+  {
+   "name": "crickets",
+   "t": 102.97,
+   "gain_db": 0,
+   "dur": 2.5,
+   "pan": -0.3
+  },
+  {
+   "name": "slap",
+   "t": 105.97,
+   "gain_db": 0,
+   "pan": 0.3
+  },
+  {
+   "name": "sad_trombone",
+   "t": 106.67,
+   "gain_db": 0
+  },
+  {
+   "name": "pin_drop",
+   "t": 109.77,
+   "gain_db": 0,
+   "pan": -0.3
+  },
+  {
+   "name": "rustle",
+   "t": 110.87,
+   "gain_db": 0,
+   "dur": 2.5,
+   "pan": 0.3
+  },
+  {
+   "name": "horror_sting",
+   "t": 113.87,
+   "gain_db": 0
+  },
+  {
+   "name": "heartbeat",
+   "t": 116.97,
+   "gain_db": 0,
+   "dur": 2.5,
+   "pan": -0.3
+  },
+  {
+   "name": "damage",
+   "t": 119.97,
+   "gain_db": 0,
+   "pan": 0.3
+  },
+  {
+   "name": "boing",
+   "t": 120.83,
+   "gain_db": 0
+  },
+  {
+   "name": "ui_click",
+   "t": 121.98,
+   "gain_db": 0,
+   "pan": -0.3
+  },
+  {
+   "name": "glitch",
+   "t": 122.54,
+   "gain_db": 0,
+   "pan": 0.3
+  },
+  {
+   "name": "logo_hit",
+   "t": 123.34,
+   "gain_db": 0
+  }
+ ]
+}

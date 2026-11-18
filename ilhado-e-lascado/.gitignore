@@ -3,3 +3,4 @@ out/trilha.wav
 out/teste.mp4
 out/*.wav
 __pycache__/
+audio/*.wav
