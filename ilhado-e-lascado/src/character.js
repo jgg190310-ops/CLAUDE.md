@@ -328,6 +328,7 @@ const CH = (() => {
     const lx = (o.lookX || 0) * 20, ly = (o.lookY || 0) * 10;
     const t = o.t || 0;
     let s = hairBack(L, o);
+    if (o.props && o.props.pencil) s += pencil();
     // orelhas
     s += circ(-93 + lx * 0.15, 4, 19, L.skin) + circ(93 + lx * 0.15, 4, 19, L.skin);
     s += circ(-93 + lx * 0.15, 4, 9, L.skinShade, { opacity: 0.6 }) + circ(93 + lx * 0.15, 4, 9, L.skinShade, { opacity: 0.6 });
@@ -344,7 +345,7 @@ const CH = (() => {
     }
     const ey = -4 + ly;
     if (!(o.props && o.props.sunglasses === 'eyes')) {
-      s += eye(et, -37 + lx, ey, -1, { ...fc, L, t }) + eye(et, 37 + lx, ey, 1, { ...fc, L, t });
+      s += eye(fc.eyeL || et, -37 + lx, ey, -1, { ...fc, L, t }) + eye(fc.eyeR || et, 37 + lx, ey, 1, { ...fc, L, t });
     }
     // nariz
     s += stroke(`M${f(-7 + lx * 1.2)},${f(24 + ly)} Q${f(lx * 1.2)},${f(33 + ly)} ${f(9 + lx * 1.2)},${f(25 + ly)}`, L.skinShade, 5);
@@ -358,8 +359,9 @@ const CH = (() => {
     const [ba, br] = fc.brows || [0, 0];
     const bw = fc.browW || 46;
     const by = -44 - br + ly + ((et === 'wide' || et === 'shock') ? -8 : 0);
-    s += rect(-37 + lx - bw / 2, by - 6.5, bw, 13, L.brow, { rx: 6.5, transform: `rotate(${f(-ba)} ${f(-37 + lx)} ${f(by)})` });
-    s += rect(37 + lx - bw / 2, by - 6.5, bw, 13, L.brow, { rx: 6.5, transform: `rotate(${f(ba)} ${f(37 + lx)} ${f(by)})` });
+    const [dl, dr] = fc.browDY || [0, 0];
+    s += rect(-37 + lx - bw / 2, by - 6.5 + dl, bw, 13, L.brow, { rx: 6.5, transform: `rotate(${f(-ba)} ${f(-37 + lx)} ${f(by + dl)})` });
+    s += rect(37 + lx - bw / 2, by - 6.5 + dr, bw, 13, L.brow, { rx: 6.5, transform: `rotate(${f(ba)} ${f(37 + lx)} ${f(by + dr)})` });
     // acessórios
     const P = o.props || {};
     if (P.sunglasses) {
@@ -369,6 +371,7 @@ const CH = (() => {
         rect(-8, y - 14, 16, 7, '#151515') + path(`M-62,${y - 9} L-48,${y - 9} L-58,${y + 6} Z`, '#ffffff', { opacity: 0.5 }) + path(`M18,${y - 9} L32,${y - 9} L22,${y + 6} Z`, '#ffffff', { opacity: 0.5 });
       s += g(sg, { transform: P.sunglasses === 'eyes' ? tr(lx, 0) : `translate(${f(lx * 0.3)} -6) rotate(-6) scale(0.86)` });
     }
+    if (P.capelo) s += capelo(t);
     if (P.bird) s += bird(P.bird, t);
     // extras
     if (fc.sweat) {
@@ -401,6 +404,26 @@ const CH = (() => {
     s += chirp ? path('M22,2 L42,-6 L26,8 L42,14 L22,12 Z', '#ff8a1f') : path('M22,2 L40,6 L22,12 Z', '#ff8a1f');
     s += path('M-4,-14 Q2,-30 10,-16 Z', '#f4b400');
     return g(s, { transform: tr(26, y - hop) });
+  }
+
+  // ---------------------------------------------------------------- escola
+  function pencil() {
+    return g(
+      rect(-12, -70, 24, 122, '#ffcc33', { rx: 3 }) + rect(-4, -70, 8, 122, '#ffe08a') + rect(6, -70, 6, 122, '#e6a800') +
+      rect(-12, -86, 24, 18, '#c7c7c7') + rect(-12, -80, 24, 4, '#9a9a9a') +
+      path('M-12,-86 L-12,-100 Q-12,-108 0,-108 Q12,-108 12,-100 L12,-86 Z', '#ff8fa3') +
+      path('M-12,52 L12,52 L0,86 Z', '#f2c792') + path('M-4,74 L4,74 L0,86 Z', '#333333'),
+      { transform: 'translate(112 -20) rotate(32)' });
+  }
+  function capelo(t) {
+    const sw = Math.sin(t * 3) * 4;
+    let s = path('M-82,-112 Q-84,-150 -40,-158 L40,-158 Q84,-150 82,-112 Q0,-100 -82,-112 Z', '#1d1d1d');
+    s += path('M-160,-160 L0,-198 L160,-160 L0,-124 Z', '#232323') + path('M-160,-160 L0,-198 L160,-160 L0,-188 Z', '#353535');
+    s += circ(0, -161, 8, '#ffd23f');
+    s += stroke(`M0,-161 Q80,-170 132,-158 L${f(134 + sw * 0.3)},-96`, '#ffd23f', 6);
+    s += g(path('M-10,0 L10,0 L16,34 L-16,34 Z', '#ffd23f') + stroke('M-10,34 L-12,44 M-4,34 L-4,46 M4,34 L4,46 M10,34 L12,44', '#f0b400', 3) + rect(-11, -6, 22, 10, '#f0b400', { rx: 3 }),
+      { transform: tr(134 + sw * 0.3, -96, sw) });
+    return g(s, { transform: 'rotate(-9 0 -150)' });
   }
 
   // ---------------------------------------------------------------- objetos de mão
