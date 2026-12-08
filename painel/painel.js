@@ -1,6 +1,8 @@
 /* Chave — painel do imóvel de temporada.
    Calendário único, reservas, tarefas e financeiro num lugar só.
-   Tudo fica salvo neste aparelho (IndexedDB e localStorage). Backup em Ajustes. */
+   Fica salvo neste aparelho (IndexedDB e localStorage). Com a nuvem ligada, vai
+   também, cifrado, para o servidor do painel (pasta servidor/), que sincroniza
+   os aparelhos, busca os calendários das plataformas e pede o resumo à IA. */
 (() => {
 'use strict';
 
@@ -136,6 +138,8 @@ const IC = {
   estrela: '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
   alvo: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.3"/><path d="M12 12v.01"/>',
   baixar: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
+  nuvem: '<path d="M7.2 18.5h10.3a4 4 0 0 0 .7-7.94A5.6 5.6 0 0 0 7.4 9.2a4.7 4.7 0 0 0-.2 9.3z"/>',
+  atualizar: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>',
   subir: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/>',
   busca: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
@@ -181,10 +185,10 @@ const MENSAGENS_PADRAO = [
 /* ---------- estado ---------- */
 function vazio() {
   return {
-    v: 1, exemplo: false, boasVindas: false,
-    perfil: { nome: '', tema: 'sistema', meta: 0, pix: '' },
+    v: 2, exemplo: false, boasVindas: false,
+    perfil: { nome: '', tema: 'sistema', meta: 0, pix: '', ia: true },
     imoveis: [], reservas: [], tarefas: [], despesas: [], contas: [], epocas: [],
-    taxas: { airbnb: 3, booking: 15, direto: 0, outro: 0 },
+    taxas: { airbnb: 16, booking: 15, direto: 0, outro: 0 },
     mensagens: MENSAGENS_PADRAO.map(m => ({ ...m })),
     checklist: { entrada: [...CHK_ENTRADA], saida: [...CHK_SAIDA] },
     hospedes: {},
@@ -282,6 +286,10 @@ function migrar(s) {
   if (!out.hospedes || typeof out.hospedes !== 'object') out.hospedes = {};
   for (const r of out.reservas) { r.chkE ||= {}; r.chkS ||= {}; r.msgs ||= []; r.status ||= 'confirmada'; }
   for (const c of out.contas) c.pagos ||= {};
+  for (const im of out.imoveis) if (!Array.isArray(im.calendarios)) im.calendarios = [];
+  // versão 1 sugeria 3% para o Airbnb (taxa dividida). No Brasil, em 2026, o padrão virou a taxa única de 16%.
+  if (!(s.v >= 2) && out.taxas.airbnb === 3) out.taxas.airbnb = 16;
+  out.v = 2;
   return out;
 }
 
@@ -305,18 +313,18 @@ function abrirIDB() {
   bancoIDB.catch(() => { bancoIDB = null; });
   return bancoIDB;
 }
-async function idbLer() {
+async function idbLer(k = KEY) {
   const db = await abrirIDB();
   return new Promise((ok, falha) => {
-    const g = db.transaction('estado', 'readonly').objectStore('estado').get(KEY);
+    const g = db.transaction('estado', 'readonly').objectStore('estado').get(k);
     g.onsuccess = () => ok(g.result ?? null); g.onerror = () => falha(g.error);
   });
 }
-async function idbGravar(txt) {
+async function idbGravar(txt, k = KEY) {
   const db = await abrirIDB();
   return new Promise((ok, falha) => {
     const tx = db.transaction('estado', 'readwrite');
-    tx.objectStore('estado').put(txt, KEY); // texto, não Blob: o Safari em aba privada falha calado com Blob
+    tx.objectStore('estado').put(txt, k); // texto, não Blob: o Safari em aba privada falha calado com Blob
     tx.oncomplete = () => ok(); tx.onerror = () => falha(tx.error); tx.onabort = () => falha(tx.error || new Error('abortado'));
   });
 }
@@ -332,10 +340,11 @@ async function carregar() {
   return novo;
 }
 let S = vazio(); S.boasVindas = true;
-let pronto = false, falhouSalvar = false, filaIDB = Promise.resolve();
+let pronto = false, falhouSalvar = false, filaIDB = Promise.resolve(), aplicando = false;
 function salvar() {
   if (!pronto) return Promise.resolve();
   S.salvoEm = Date.now();
+  if (!aplicando) agendarSinc();
   const txt = JSON.stringify(S);
   try { localStorage.setItem(KEY, txt); armaz.ls = true; } catch (e) { armaz.ls = false; }
   filaIDB = filaIDB.then(() => idbGravar(txt)).then(() => { armaz.idb = true; }, () => { armaz.idb = false; }).then(() => {
@@ -360,6 +369,439 @@ function mudar(fn, msg, comDesfazer = true) {
   const antes = JSON.stringify(S);
   fn(); salvar(); render();
   if (msg) toast(msg, comDesfazer ? () => { S = JSON.parse(antes); salvar(); render(); refazerFolha(); } : null);
+}
+
+/* ---------- nuvem: o mesmo painel em vários aparelhos ----------
+   A conta é um código de 20 letras (100 bits sorteados no aparelho). Dele saem,
+   por SHA-256, o número da conta, a senha que o servidor confere e a chave AES
+   que cifra os dados. O servidor só guarda o embrulho cifrado: sem o código,
+   ninguém lê, nem quem cuida do servidor. Cada aparelho guarda a última versão
+   que sincronizou (a "base") e junta as mudanças dos dois lados a partir dela. */
+const SERVIDOR_PADRAO = 'https://painel-servidor.jgg190310.workers.dev';
+const K_NUVEM = 'painel:nuvem', K_BASE = 'painel:nuvem:base', K_SERV = 'painel:servidor', K_CAL = 'painel:cal', K_AG = 'painel:agendas';
+const SO_DO_APARELHO = ['salvoEm', 'boasVindas'];
+const lsLer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsGravar = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* cheio ou bloqueado */ } };
+const servidor = () => (lsLer(K_SERV) || SERVIDOR_PADRAO).replace(/\/+$/, '');
+let nuvem = null, baseNuvem = null, chavesCache = null, infoServidor = null;
+const sinc = { rodando: null, pendente: false, timer: 0 };
+
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const novoCodigo = () => [...crypto.getRandomValues(new Uint8Array(20))].map(x => B32[x & 31]).join('');
+function limparCodigo(s) {
+  const c = String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+  return c.length === 20 && [...c].every(x => B32.includes(x)) ? c : '';
+}
+const fmtCodigo = c => String(c || '').replace(/(.{4})(?=.)/g, '$1-');
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64url = u => b64(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const novoToken = () => b64url(crypto.getRandomValues(new Uint8Array(16)));
+/* hash curto e estável (cyrb53), para ids e para saber se algo mudou */
+function hashTexto(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const temCripto = () => !!(window.isSecureContext && crypto?.subtle);
+async function chavesDe(codigo) {
+  if (!temCripto()) throw new Error('Este navegador não deixa cifrar os dados. Abra o painel pelo endereço com https.');
+  const dig = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+  const id = [...(await dig('painel:id:' + codigo))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  const auth = b64url(await dig('painel:auth:' + codigo));
+  const chave = await crypto.subtle.importKey('raw', await dig('painel:chave:' + codigo), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return { id, auth, chave };
+}
+async function chaves() {
+  if (!chavesCache || chavesCache.codigo !== nuvem.codigo) chavesCache = { codigo: nuvem.codigo, ...(await chavesDe(nuvem.codigo)) };
+  return chavesCache;
+}
+const passaPor = (bytes, fluxo) => new Response(new Blob([bytes]).stream().pipeThrough(fluxo)).arrayBuffer().then(b => new Uint8Array(b));
+async function cifrar(txt, chave) {
+  let bytes = new TextEncoder().encode(txt), tipo = 'p1';
+  if (typeof CompressionStream === 'function') { try { bytes = await passaPor(bytes, new CompressionStream('gzip')); tipo = 'g1'; } catch (e) { /* vai sem comprimir */ } }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, chave, bytes));
+  return `${tipo}.${b64(iv)}.${b64(ct)}`;
+}
+async function decifrar(s, chave) {
+  const [tipo, iv, ct] = String(s || '').split('.');
+  let bytes;
+  try { bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(iv) }, chave, deB64(ct))); }
+  catch (e) { throw new Error('Não consegui abrir os dados da nuvem com este código.'); }
+  if (tipo === 'g1') {
+    if (typeof DecompressionStream !== 'function') throw new Error('Atualize o navegador para abrir os dados da nuvem.');
+    bytes = await passaPor(bytes, new DecompressionStream('gzip'));
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+async function api(caminho, { metodo = 'GET', auth, id, corpo, aceitar = [] } = {}) {
+  const h = {};
+  if (auth) h['x-cofre-auth'] = auth;
+  if (id) h['x-cofre-id'] = id;
+  if (corpo) h['content-type'] = 'application/json';
+  let res;
+  try {
+    res = await fetch(servidor() + caminho, { method: metodo, headers: h, body: corpo ? JSON.stringify(corpo) : undefined, cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined });
+  } catch (e) { throw new Error(navigator.onLine === false ? 'Sem internet agora.' : 'Não consegui falar com o servidor.'); }
+  let d = {};
+  try { d = await res.json(); } catch (e) { /* sem corpo */ }
+  if (res.ok || aceitar.includes(res.status)) return { ...d, status: res.status };
+  throw Object.assign(new Error(d.erro || `O servidor respondeu com erro ${res.status}.`), { status: res.status });
+}
+async function conferirServidor() {
+  try { const r = await api('/ping'); infoServidor = { ok: !!r.ok, ia: !!r.ia }; }
+  catch (e) { infoServidor = { ok: false, ia: false, erro: e.message }; }
+  return infoServidor;
+}
+
+/* --- juntar as mudanças: base (última sincronizada), local e remoto --- */
+function mesmo(a, b) {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && mesmo(a[k], b[k]));
+}
+const ehObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const listaComIds = xs => Array.isArray(xs) && xs.every(x => ehObj(x) && typeof x.id === 'string');
+function mesclar(b, l, r) {
+  if (mesmo(l, r)) return l;
+  if (b !== undefined && mesmo(b, l)) return r;
+  if (b !== undefined && mesmo(b, r)) return l;
+  if (listaComIds(l) && listaComIds(r)) return mesclarLista(listaComIds(b) ? b : [], l, r);
+  if (ehObj(l) && ehObj(r)) {
+    const bo = ehObj(b) ? b : null, out = {};
+    for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) {
+      const bv = bo ? bo[k] : undefined;
+      if (k in l && k in r) out[k] = mesclar(bv, l[k], r[k]);
+      else { const v = k in l ? l[k] : r[k]; if (!(bo && k in bo && mesmo(bv, v))) out[k] = v; } // apagado de um lado e intocado do outro: fica apagado
+    }
+    return out;
+  }
+  return l; // mexeram no mesmo valor nos dois aparelhos: vale o deste
+}
+function mesclarLista(b, l, r) {
+  const B = new Map(b.map(x => [x.id, x])), L = new Map(l.map(x => [x.id, x])), R = new Map(r.map(x => [x.id, x])), out = [];
+  for (const id of [...L.keys(), ...[...R.keys()].filter(k => !L.has(k))]) {
+    const bx = B.get(id), lx = L.get(id), rx = R.get(id);
+    if (lx && rx) { out.push(mesclar(bx, lx, rx)); continue; }
+    const so = lx || rx;
+    if (bx && mesmo(bx, so)) continue; // apagado num aparelho e não mexido no outro
+    out.push(so); // novo, ou mudado num lado e apagado no outro: guarda
+  }
+  return out;
+}
+/* a mesma reserva do Airbnb trazida por dois aparelhos ao mesmo tempo vira uma só */
+function arrumarMescla(s) {
+  const vistos = new Map();
+  s.reservas = (s.reservas || []).filter(r => {
+    if (!r.uid) return true;
+    const k = `${r.imovel}|${r.uid}`, outra = vistos.get(k);
+    if (!outra) { vistos.set(k, r); return true; }
+    if (!outra.total && r.total) Object.assign(outra, r, { id: outra.id });
+    return false;
+  });
+  return s;
+}
+const paraNuvem = s => { const o = JSON.parse(JSON.stringify(s)); for (const k of SO_DO_APARELHO) delete o[k]; return o; };
+function aplicarNoAparelho(alvo) {
+  S = migrar(JSON.parse(JSON.stringify(alvo))); // cópia: a base guardada não pode mudar junto com o painel
+  S.boasVindas = false;
+  aplicando = true; salvar(); aplicando = false;
+  render();
+}
+
+function guardarNuvem() {
+  const txt = nuvem ? JSON.stringify(nuvem) : null;
+  lsGravar(K_NUVEM, txt);
+  idbGravar(txt || '', K_NUVEM).catch(() => {});
+}
+function guardarBase() { idbGravar(baseNuvem ? JSON.stringify(baseNuvem) : '', K_BASE).catch(() => {}); }
+async function carregarNuvem() {
+  let n = lerJSON(lsLer(K_NUVEM));
+  if (!n) { try { n = lerJSON(await comPrazo(idbLer(K_NUVEM), 2000)); } catch (e) { /* sem IndexedDB */ } }
+  if (!n || !limparCodigo(n.codigo)) return;
+  nuvem = { codigo: limparCodigo(n.codigo), versao: Number(n.versao) || 0, ultimo: Number(n.ultimo) || 0, erro: String(n.erro || '') };
+  try { baseNuvem = lerJSON(await comPrazo(idbLer(K_BASE), 2000)); } catch (e) { baseNuvem = null; }
+}
+
+function agendarSinc(ms = 2000) {
+  if (!nuvem) return;
+  clearTimeout(sinc.timer);
+  sinc.timer = setTimeout(() => { sincronizar(); }, ms);
+}
+const ADIADO = 'adiado';
+function sincronizar() {
+  if (!nuvem || !pronto || S.boasVindas || S.exemplo) return Promise.resolve();
+  if (sinc.rodando) { sinc.pendente = true; return sinc.rodando; }
+  clearTimeout(sinc.timer);
+  mostrarEstadoNuvem();
+  sinc.rodando = (async () => {
+    try { await passoSinc(); if (nuvem) { nuvem.erro = ''; nuvem.ultimo = Date.now(); } }
+    catch (e) { if (e.message === ADIADO) sinc.pendente = true; else if (nuvem) nuvem.erro = e.message || 'Não sincronizou.'; }
+    finally {
+      if (nuvem) guardarNuvem();
+      sinc.rodando = null; mostrarEstadoNuvem();
+      if (sinc.pendente && nuvem && !dlg.open) { sinc.pendente = false; agendarSinc(400); } // com folha aberta, espera ela fechar
+    }
+    if (nuvem && !nuvem.erro) publicarAgendas().catch(() => {});
+  })();
+  return sinc.rodando;
+}
+async function passoSinc() {
+  const k = await chaves();
+  for (let tentativa = 0; tentativa < 4; tentativa++) {
+    const r = await api(`/cofre/${k.id}?desde=${nuvem.versao || 0}`, { auth: k.auth, aceitar: [404] });
+    if (!nuvem) return; // desligaram a nuvem no meio do caminho
+    if (r.status === 404 && nuvem.versao > 0) throw new Error('Esta conta foi apagada da nuvem. Desligue este aparelho em Ajustes.');
+    const versaoR = r.status === 404 ? 0 : r.versao;
+    const remoto = r.dados ? JSON.parse(await decifrar(r.dados, k.chave)) : null;
+    if (!nuvem) return;
+    const local = paraNuvem(S);
+    const alvo = remoto ? paraNuvem(migrar(arrumarMescla(mesclar(baseNuvem ?? undefined, local, remoto)))) : local;
+    if (!mesmo(alvo, local)) {
+      if (dlg.open) throw new Error(ADIADO); // não troca os dados por baixo de uma folha aberta
+      aplicarNoAparelho(alvo);
+    }
+    const naNuvem = remoto ?? (r.status === 404 ? null : baseNuvem);
+    if (naNuvem && mesmo(alvo, naNuvem)) { nuvem.versao = versaoR; baseNuvem = alvo; guardarBase(); return; }
+    const env = await api(`/cofre/${k.id}`, { metodo: 'PUT', auth: k.auth, corpo: { base: versaoR, dados: await cifrar(JSON.stringify(alvo), k.chave) }, aceitar: [409] });
+    if (env.status === 409) continue; // outro aparelho gravou no meio do caminho: busca de novo
+    if (!nuvem) return;
+    nuvem.versao = env.versao; baseNuvem = alvo; guardarBase();
+    return;
+  }
+  throw new Error('Muitas mudanças ao mesmo tempo. Tento de novo daqui a pouco.');
+}
+
+async function criarConta() {
+  if (S.exemplo) throw new Error('Comece do zero antes de ligar a nuvem: o exemplo não vai para a conta.');
+  const codigo = novoCodigo(), k = await chavesDe(codigo), dados = paraNuvem(S);
+  const r = await api(`/cofre/${k.id}`, { metodo: 'PUT', auth: k.auth, corpo: { base: 0, dados: await cifrar(JSON.stringify(dados), k.chave) }, aceitar: [409] });
+  if (r.status === 409) throw new Error('Deu um azar raro: esse código já existe. Tente de novo.');
+  nuvem = { codigo, versao: r.versao, ultimo: Date.now(), erro: '' };
+  chavesCache = { codigo, ...k }; baseNuvem = dados;
+  guardarNuvem(); guardarBase(); lsGravar(K_AG, null);
+}
+async function entrarConta(codigo, modo) {
+  const k = await chavesDe(codigo);
+  const r = await api(`/cofre/${k.id}`, { auth: k.auth, aceitar: [404] });
+  if (r.status === 404) throw new Error('Não achei nenhuma conta com esse código. Confira as letras.');
+  const remoto = JSON.parse(await decifrar(r.dados, k.chave));
+  nuvem = { codigo, versao: r.versao, ultimo: Date.now(), erro: '' };
+  chavesCache = { codigo, ...k };
+  lsGravar(K_AG, null);
+  baseNuvem = remoto;
+  guardarNuvem(); guardarBase();
+  // juntar: sem base em comum, nada some e o que está nos dois lados fica uma vez só
+  aplicarNoAparelho(modo === 'juntar' ? paraNuvem(migrar(arrumarMescla(mesclar(undefined, paraNuvem(S), remoto)))) : remoto);
+  agendarSinc(300);
+}
+function desligarNuvem() {
+  clearTimeout(sinc.timer);
+  nuvem = null; baseNuvem = null; chavesCache = null;
+  guardarNuvem(); guardarBase(); lsGravar(K_AG, null);
+}
+function mostrarEstadoNuvem() {
+  const el = $('#nuvem-estado'); if (!el) return;
+  const e = estadoNuvem();
+  el.className = `estado-nuvem e-${e.k}`; el.querySelector('span').textContent = e.txt;
+}
+function quando(ms) {
+  if (!ms) return '';
+  const d = new Date(ms), dia = iso(d), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (Date.now() - ms < 90 * 1000) return 'agora há pouco';
+  return dia === hoje() ? `hoje às ${hm}` : dia === addDias(hoje(), -1) ? `ontem às ${hm}` : `${rotData(dia)} às ${hm}`;
+}
+function estadoNuvem() {
+  if (!nuvem) return { k: 'off', txt: 'Desligada' };
+  if (sinc.rodando) return { k: 'vai', txt: 'Sincronizando…' };
+  if (nuvem.erro) return { k: 'erro', txt: nuvem.erro };
+  return { k: 'ok', txt: nuvem.ultimo ? `Sincronizado ${quando(nuvem.ultimo)}` : 'Ligada' };
+}
+const linkConvite = () => `${location.origin}${location.pathname}#entrar=${fmtCodigo(nuvem.codigo)}`;
+
+/* --- agendas: o painel vira um calendário (.ics) que o Airbnb e o Booking leem --- */
+async function publicarAgendas() {
+  if (!nuvem || S.exemplo) return;
+  const k = await chaves(), corte = addDias(hoje(), -1), agendas = {};
+  for (const im of S.imoveis) {
+    if (!im.agenda) continue;
+    const eventos = S.reservas.filter(r => ativa(r) && r.imovel === im.id && r.saida >= corte && r.saida > r.entrada)
+      .sort((a, b) => a.entrada.localeCompare(b.entrada)).slice(0, 2000).map(r => [r.entrada, r.saida, r.canal || 'outro']);
+    agendas[im.agenda] = { nome: 'Painel do imóvel', eventos };
+  }
+  const marca = `${chavesCache.id}:${hashTexto(JSON.stringify(agendas))}`;
+  if (lsLer(K_AG) === marca) return;
+  await api(`/cofre/${k.id}/agendas`, { metodo: 'PUT', auth: k.auth, corpo: { agendas } });
+  lsGravar(K_AG, marca);
+}
+const linkAgenda = (im, sem) => `${servidor()}/agenda/${im.agenda}.ics${sem ? `?sem=${sem}` : ''}`;
+
+/* --- calendários do Airbnb e do Booking, buscados sozinhos a cada 30 minutos --- */
+const HOSTS_ICS = ['airbnb.com', 'airbnb.com.br', 'airbnb.pt', 'booking.com', 'vrbo.com', 'homeaway.com', 'expedia.com', 'hotels.com', 'tripadvisor.com', 'google.com', 'googleusercontent.com', 'icloud.com', 'outlook.com', 'live.com', 'office365.com', 'hostfully.com', 'temporadalivre.com', 'decolar.com', 'hospedin.com', 'stays.net'];
+function urlCalendario(txt) {
+  let s = String(txt || '').trim().replace(/^webcals?:\/\//i, 'https://');
+  if (!/^https?:\/\//i.test(s) && /^[\w.-]+\.[a-z]{2,}\//i.test(s)) s = 'https://' + s;
+  let u; try { u = new URL(s); } catch (e) { return { erro: 'Isso não parece um link. Copie o link inteiro, começando com https://' }; }
+  if (u.protocol !== 'https:') return { erro: 'O link precisa começar com https://' };
+  const host = u.hostname.toLowerCase();
+  if (!HOSTS_ICS.some(h => host === h || host.endsWith('.' + h))) return { erro: 'Por enquanto o painel busca calendários do Airbnb, Booking, Vrbo, Google e alguns outros. Esse endereço não está na lista.' };
+  const canal = /(^|\.)airbnb\./.test(host) ? 'airbnb' : /(^|\.)booking\.com$/.test(host) ? 'booking' : '';
+  return { url: u.href, host, canal };
+}
+const lerCalStatus = () => lerJSON(lsLer(K_CAL)) || {};
+const gravarCalStatus = st => lsGravar(K_CAL, JSON.stringify(st));
+async function buscarICSRemoto(url) {
+  let res;
+  try { res = await fetch(`${servidor()}/ics?url=${encodeURIComponent(url)}`, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(40000) : undefined }); }
+  catch (e) { throw new Error(navigator.onLine === false ? 'Sem internet agora.' : 'Não consegui falar com o servidor.'); }
+  if (!res.ok) { let d = {}; try { d = await res.json(); } catch (e) { /* texto */ } throw new Error(d.erro || `Erro ${res.status} ao buscar o calendário.`); }
+  return res.text();
+}
+let buscandoCal = null;
+function atualizarCalendarios({ forcar = false, so = '', avisar = false } = {}) {
+  if (buscandoCal) return buscandoCal;
+  buscandoCal = (async () => {
+    if (!nuvem || S.exemplo || !pronto || S.boasVindas) return null;
+    const st = lerCalStatus(), agora = Date.now(), fila = [];
+    for (const im of S.imoveis) for (const c of im.calendarios || []) {
+      if (so && c.id !== so) continue;
+      const x = st[c.id];
+      if (forcar || so || !x || agora - (x.em || 0) > 30 * 60 * 1000) fila.push({ imovel: im.id, c });
+    }
+    if (!fila.length) return null;
+    const lidos = [];
+    for (const { imovel, c } of fila) {
+      try {
+        const eventos = lerICS(await buscarICSRemoto(c.url));
+        lidos.push({ imovel, c, eventos });
+        st[c.id] = { em: Date.now(), ok: Date.now(), erro: '', n: eventos.length, falhas: 0 };
+      } catch (e) { st[c.id] = { ...(st[c.id] || {}), em: Date.now(), erro: e.message, falhas: (st[c.id]?.falhas || 0) + 1 }; }
+    }
+    gravarCalStatus(st);
+    return lidos;
+  })();
+  return buscandoCal.then(lidos => { buscandoCal = null; if (lidos) aplicarCalendarios(lidos, avisar); else refazerCal(); return lidos; }, e => { buscandoCal = null; refazerCal(); throw e; });
+}
+const folhaDeCal = () => dlg.open && !!$('#folha-form[data-form="calendarios"]', dlg);
+const refazerCal = () => { if (folhaDeCal()) refazerFolha(); else if (ui.aba === 'ajustes' && !dlg.open && !S.boasVindas) render(); };
+let calPendente = null;
+function aplicarCalendarios(lidos, avisar = false) {
+  // com outra folha aberta (uma reserva sendo editada, por exemplo), espera ela fechar
+  if (dlg.open && !folhaDeCal()) { calPendente = (calPendente || []).concat(lidos); return; }
+  let novos = 0, mudaram = 0, sairam = 0;
+  const canais = new Set(), t = hoje();
+  const antes = JSON.stringify(S.reservas);
+  aplicando = true; // um só salvar no fim
+  for (const { imovel, c, eventos } of lidos) {
+    if (!imovelPor(imovel) || !(imovelPor(imovel).calendarios || []).some(x => x.id === c.id)) continue;
+    const p = planoICS(eventos, imovel, c.canal, c.id);
+    for (const n of p.novos) S.reservas.push(n);
+    for (const [r, ev] of p.mudaram) { r.entrada = ev.entrada; r.saida = ev.saida; const lim = limpezaDa(r); if (lim && !lim.feita) lim.data = ev.saida; }
+    for (const [r, id] of p.ligar) { r.uid = id; r.fonte = c.id; }
+    novos += p.novos.filter(r => !r.bloqueio).length; mudaram += p.mudaram.length;
+    if (p.novos.length || p.mudaram.length) canais.add((CANAIS[c.canal] || CANAIS.outro).nome);
+    // o que sumiu do calendário: reserva futura cancelada, bloqueio apagado
+    if (!eventos.length) continue; // calendário vazio de repente: melhor não cancelar nada
+    const vivos = new Set(eventos.map(ev => ev.uid || `${ev.entrada}/${ev.saida}`));
+    for (const r of S.reservas.filter(x => x.fonte === c.id && x.imovel === imovel && ativa(x) && x.entrada > t && !vivos.has(x.uid))) {
+      if (r.bloqueio) { S.reservas = S.reservas.filter(x => x.id !== r.id); continue; }
+      r.status = 'cancelada';
+      r.obs = `${r.obs ? r.obs + '\n' : ''}Saiu do calendário do ${(CANAIS[c.canal] || CANAIS.outro).nome} em ${rotDataBR(t)}.`;
+      S.tarefas = S.tarefas.filter(x => !(x.reserva === r.id && !x.feita));
+      sairam++; canais.add((CANAIS[c.canal] || CANAIS.outro).nome);
+    }
+  }
+  aplicando = false;
+  if (JSON.stringify(S.reservas) === antes) {
+    refazerCal();
+    if (avisar) toast(lidos.length ? 'Nada novo nos calendários.' : 'Não consegui buscar o calendário. Veja o aviso na lista.');
+    return;
+  }
+  salvar(); render(); if (folhaDeCal()) refazerFolha();
+  const partes = [];
+  if (novos) partes.push(plural(novos, 'reserva nova', 'reservas novas'));
+  if (mudaram) partes.push(plural(mudaram, 'mudou de data', 'mudaram de data'));
+  if (sairam) partes.push(plural(sairam, 'cancelada', 'canceladas'));
+  if (partes.length) toast(`${lista([...canais])}: ${lista(partes)}.`);
+}
+
+/* --- resumo do dia escrito pela IA (Claude), com os números do painel --- */
+let iaPedindo = null, iaErro = '';
+const primeiroNome = r => r.bloqueio ? 'bloqueio' : comoChamar(r.hospede);
+function vaosLivres(imId, de, dias) {
+  const out = []; let ini = null;
+  for (let i = 0; i <= dias; i++) {
+    const d = addDias(de, i);
+    const ocupado = i < dias && S.reservas.some(r => ativa(r) && r.imovel === imId && r.entrada <= d && d < r.saida);
+    if (!ocupado && i < dias) { if (ini === null) ini = d; }
+    else if (ini !== null) { out.push({ de: ini, ate: d, noites: difDias(d, ini) }); ini = null; }
+  }
+  return out;
+}
+function fatosIA() {
+  const t = hoje(), amanha = addDias(t, 1), ym = mesDe(t), d = parse(t);
+  const rs = S.reservas.filter(ehReserva);
+  const ev = r => ({ hospede: primeiroNome(r), imovel: nomeImovel(r.imovel), entrada: r.entrada, saida: r.saida, noites: noites(r), pessoas: r.pessoas || 0, canal: canalDe(r).nome, valor: r.total || 0, falta_receber: falta(r), limpeza_marcada: !!limpezaDa(r) });
+  const m = resumoMes(ym), oc = ocupacao(ym), ant = resumoMes(addMes(ym, -1)), passado = resumoMes(addMes(ym, -12));
+  const nomes = new Map(S.reservas.map(r => [r.id, r]));
+  const al = alertas().map(a => { const r = nomes.get(a.id); let txt = `${a.titulo} (${a.sub})`; if (r?.hospede) txt = txt.split(r.hospede).join(primeiroNome(r)); return txt; });
+  return {
+    hoje: `${DIAS[d.getDay()]}, ${t}`,
+    dono: String(S.perfil.nome || '').trim().split(/\s+/)[0] || '',
+    imoveis: S.imoveis.map(im => ({ nome: im.nome, cidade: im.cidade || '', diaria_padrao: im.diaria || 0, hora_entrada: im.entradaHora || '', hora_saida: im.saidaHora || '' })),
+    mes: { nome: MESES[d.getMonth()], valor_reservas: Math.round(m.bruto), liquido_apos_taxas: Math.round(m.liquido), despesas: Math.round(m.desp), lucro: Math.round(m.lucro), ocupacao_pct: Math.round(oc.p * 100), noites_ocupadas: oc.noites, noites_no_mes: oc.total, meta: S.perfil.meta || 0, mes_anterior_valor: Math.round(ant.bruto), mesmo_mes_ano_passado_valor: Math.round(passado.bruto) },
+    entram_hoje: rs.filter(r => r.entrada === t).map(ev),
+    saem_hoje: rs.filter(r => r.saida === t).map(ev),
+    hospedados_agora: rs.filter(r => r.entrada < t && t < r.saida).map(ev),
+    entram_amanha: rs.filter(r => r.entrada === amanha).map(ev),
+    saem_amanha: rs.filter(r => r.saida === amanha).map(ev),
+    entradas_proximos_7_dias: rs.filter(r => r.entrada > amanha && r.entrada <= addDias(t, 7)).map(ev),
+    alertas: al.slice(0, 12),
+    tarefas_de_hoje: S.tarefas.filter(x => !x.feita && x.data === t).map(x => x.titulo),
+    tarefas_atrasadas: S.tarefas.filter(x => !x.feita && x.data && x.data < t).length,
+    noites_livres_proximos_30_dias: S.imoveis.map(im => ({ imovel: im.nome, periodos: vaosLivres(im.id, t, 30).slice(0, 6) })),
+    feriados_e_datas_fortes: datasFortes(t, 4).map(f => ({ nome: f.nome, de: f.data, ate: f.fim })),
+  };
+}
+const chaveFatos = () => hashTexto(JSON.stringify(fatosIA()));
+const iaLigada = () => !!(nuvem && S.perfil.ia !== false && !S.exemplo && S.imoveis.length && infoServidor?.ia);
+function pedirResumoIA({ forcar = false } = {}) {
+  if (iaPedindo || !iaLigada()) return iaPedindo;
+  const fatos = fatosIA(), chave = hashTexto(JSON.stringify(fatos)), t = hoje(), atual = S.ia;
+  if (!forcar && atual?.dia === t && (atual.chave === chave || Date.now() - (atual.em || 0) < 3 * 3600 * 1000)) return null;
+  iaErro = '';
+  iaPedindo = (async () => {
+    try {
+      const k = await chaves();
+      const r = await api('/ia', { metodo: 'POST', id: k.id, auth: k.auth, corpo: { fatos } });
+      if (!r.resumo) throw new Error('A IA não mandou o resumo.');
+      S.ia = { dia: t, resumo: String(r.resumo), dicas: (Array.isArray(r.dicas) ? r.dicas : []).slice(0, 3).map(String), em: Date.now(), chave };
+      salvar();
+    } catch (e) { iaErro = e.message; if (forcar) toast(e.message); }
+    finally { iaPedindo = null; if (ui.aba === 'inicio' && !S.boasVindas) render(); }
+  })();
+  if (ui.aba === 'inicio' && !S.boasVindas) render();
+  return iaPedindo;
+}
+const horaDe = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function blocoResumo() {
+  const ia = S.ia, t = hoje();
+  if (ia?.dia === t && ia.resumo && S.perfil.ia !== false) {
+    const velho = ia.chave !== chaveFatos();
+    return `<section class="resumo resumo-ia" aria-label="Resumo de hoje" aria-busy="${iaPedindo ? 'true' : 'false'}">
+      <div class="resumo-topo"><p class="rot">${ic('brilho')}Resumo da IA · ${horaDe(ia.em)}</p>${infoServidor?.ia ? `<button class="btn-mini" type="button" data-a="ia-atualizar" ${iaPedindo ? 'disabled' : ''}>${iaPedindo ? 'Escrevendo…' : 'Atualizar'}</button>` : ''}</div>
+      <p class="resumo-txt">${esc(ia.resumo)}</p>
+      ${ia.dicas?.length ? `<ul class="resumo-dicas">${ia.dicas.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <p class="resumo-nota">${velho ? 'Os números mudaram depois deste resumo. ' : ''}Escrito pela IA com os números do painel. Confira antes de agir.</p>
+    </section>`;
+  }
+  const extra = iaPedindo ? `<p class="resumo-nota">${ic('brilho')}A IA está escrevendo o resumo de hoje…</p>` : iaErro && iaLigada() ? `<p class="resumo-nota">A IA não respondeu agora (${esc(iaErro)}). <button class="link" type="button" data-a="ia-atualizar">Tentar de novo</button></p>` : '';
+  return `<section class="resumo" aria-label="Resumo de hoje"><p class="rot">Resumo de hoje</p><p class="resumo-txt">${esc(resumoDia())}</p>${extra}</section>`;
 }
 
 /* ---------- contas do painel ---------- */
@@ -449,6 +891,14 @@ function alertas() {
   if (semValor) out.push({ nivel: 'aviso', titulo: `${plural(semValor, 'reserva importada', 'reservas importadas')} sem valor`, sub: 'Abra cada uma e complete nome, valor e pagamento.', acao: 'ir', aba: 'reservas', botao: 'Ver' });
   const atrasadas = S.tarefas.filter(x => !x.feita && x.data && x.data < t).length;
   if (atrasadas) out.push({ nivel: 'aviso', titulo: `${plural(atrasadas, 'tarefa atrasada', 'tarefas atrasadas')}`, sub: 'Conclua ou mude a data.', acao: 'ir', aba: 'tarefas', botao: 'Ver' });
+  if (nuvem?.erro && Date.now() - (nuvem.ultimo || 0) > 6 * 3600 * 1000) out.push({ nivel: 'aviso', titulo: 'A nuvem não está sincronizando', sub: `${nuvem.erro}${nuvem.ultimo ? ` Última vez: ${quando(nuvem.ultimo)}.` : ''}`, acao: 'ir', aba: 'ajustes', botao: 'Ver' });
+  if (nuvem) {
+    const st = lerCalStatus();
+    for (const im of S.imoveis) for (const c of im.calendarios || []) {
+      const x = st[c.id];
+      if (x?.erro && (x.falhas || 0) >= 2) out.push({ nivel: 'aviso', titulo: `O calendário do ${(CANAIS[c.canal] || CANAIS.outro).nome} não está atualizando`, sub: `${im.nome}: ${x.erro}`, acao: 'ver-calendarios', id: im.id, botao: 'Ver' });
+    }
+  }
   return out.sort((a, b) => NIVEIS[a.nivel] - NIVEIS[b.nivel]);
 }
 
@@ -569,9 +1019,10 @@ function viewBoasVindas() {
       <div class="bv-botoes">
         <button class="btn largo" type="submit" name="modo" value="zero">Começar com o meu imóvel</button>
         <button class="btn btn-sec largo" type="submit" name="modo" value="exemplo">Ver com um exemplo</button>
+        <button class="btn btn-sec largo" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button>
       </div>
     </form>
-    <p class="bv-nota">${ic('cadeado')}Tudo fica guardado neste aparelho. Nada vai para um servidor.</p>
+    <p class="bv-nota">${ic('cadeado')}Tudo fica guardado neste aparelho. Se quiser usar em mais de um, dá para ligar a nuvem depois, com os dados cifrados.</p>
   </section>`;
 }
 
@@ -628,7 +1079,7 @@ function viewInicio() {
     </ul></div>`).join('') : `<p class="calmo">Nada marcado para os próximos 7 dias.</p>`;
   const proximas = S.reservas.filter(r => ativa(r) && r.entrada > t).sort((a, b) => a.entrada.localeCompare(b.entrada)).slice(0, 5);
   return cab
-    + `<section class="resumo" aria-label="Resumo de hoje"><p class="rot">Resumo de hoje</p><p class="resumo-txt">${esc(resumoDia())}</p></section>`
+    + blocoResumo()
     + painel + blocoAlertas(alertas())
     + `<div class="duas">${bloco('Próximos 7 dias', agendaHtml, linkAcao('Calendário', 'ir', 'data-aba="calendario"'))}
       ${bloco('Próximas reservas', proximas.length ? `<ul class="lista">${proximas.map(r => itemReserva(r)).join('')}</ul>` : vazioBox('Nenhuma reserva chegando', 'Anote a próxima reserva para ela entrar no calendário.', 'Nova reserva', 'nova-reserva'), linkAcao('Todas', 'ir', 'data-aba="reservas"'))}</div>`;
@@ -844,12 +1295,13 @@ function viewAjustes() {
     + bloco('Imóveis', imoveis, linkAcao('Adicionar', 'novo-imovel'))
     + `<div class="duas">${bloco('Preços por época', epocasHtml, linkAcao('Adicionar', 'nova-epoca'))}${bloco('Mensagens prontas', msgs, linkAcao('Adicionar', 'novo-modelo'))}</div>`
     + `<div class="duas">${bloco('Checklists', chk)}${bloco('Taxas das plataformas', taxas, linkAcao('Mudar', 'taxas'))}</div>`
-    + bloco('Calendário do Airbnb e do Booking', `<p class="calmo">Baixe o calendário (.ics) no site do Airbnb ou do Booking e traga para cá. As reservas entram no seu calendário único e o que já estava aqui não repete.</p><div class="botoes"><button class="btn btn-sec" type="button" data-a="importar-ics">${ic('subir')}Trazer um calendário</button></div>`)
+    + blocoNuvem()
+    + blocoCalendarios()
     + bloco('Você', `<ul class="lista"><li><button class="item" type="button" data-a="perfil"><span class="item-ic">${ic('usuario')}</span><span class="item-txt"><span class="item-t">${esc(S.perfil.nome || 'Sem nome')}</span><span class="item-s">${S.perfil.pix ? `Pix: ${esc(S.perfil.pix)}` : 'Sem chave Pix'} · tema ${temas[S.perfil.tema] || temas.sistema}</span></span>${ic('dir', 'seta')}</button></li></ul>`)
-    + bloco('Seus dados', `<p class="calmo">Tudo fica guardado neste aparelho. Baixe um backup de vez em quando: se trocar de celular ou limpar o navegador, é ele que traz tudo de volta.</p>
+    + bloco('Seus dados', `<p class="calmo">${nuvem ? 'Fica guardado neste aparelho e, cifrado, na nuvem. Um backup de vez em quando não faz mal: é um arquivo que fica com você.' : 'Tudo fica guardado neste aparelho. Baixe um backup de vez em quando: se trocar de celular ou limpar o navegador, é ele que traz tudo de volta.'}</p>
       <div class="botoes"><button class="btn btn-sec" type="button" data-a="backup">${ic('baixar')}Baixar backup</button><label class="btn btn-sec">${ic('subir')}Restaurar backup<input type="file" id="arq-backup" accept=".json,application/json" hidden></label></div>
-      <div class="botoes">${S.exemplo ? '' : '<button class="btn-mini" type="button" data-a="carregar-exemplo">Ver com o exemplo</button>'}<button class="btn-mini perigo" type="button" data-a="comecar-zero">Apagar tudo e começar do zero</button></div>`)
-    + `<p class="rodape-app">Chave, painel do imóvel. Versão 1.</p>`;
+      <div class="botoes">${S.exemplo || nuvem ? '' : '<button class="btn-mini" type="button" data-a="carregar-exemplo">Ver com o exemplo</button>'}<button class="btn-mini perigo" type="button" data-a="comecar-zero">Apagar tudo e começar do zero</button></div>`)
+    + `<p class="rodape-app">Chave, painel do imóvel. Versão 2.</p>`;
 }
 
 /* ---------- render ---------- */
@@ -1248,7 +1700,9 @@ function formChecklist(lado) {
     { enviar: fd => { const itens = [...new Set(String(fd.get('itens') || '').split('\n').map(x => x.trim()).filter(Boolean))].slice(0, 30); mudar(() => { S.checklist[k] = itens; }, 'Checklist guardado'); } });
 }
 function formTaxas() {
-  folha('Taxas das plataformas', `<p class="calmo">Quanto cada canal fica de cada reserva, em porcentagem. Serve para sugerir a taxa quando você anota uma reserva. Confira no seu contrato com cada plataforma.</p>
+  folha('Taxas das plataformas', `<p class="calmo">Quanto cada canal fica de cada reserva, em porcentagem. Serve para sugerir a taxa quando você anota uma reserva.</p>
+    <p class="calmo"><b>Airbnb:</b> 16% é a taxa única do anfitrião, que o Airbnb adotou no Brasil em 2026. Se a sua conta ainda está na taxa dividida (o hóspede paga uma parte), use 4%. <b>Booking:</b> 15% é o padrão. No programa Preferencial, 18%.</p>
+    <p class="calmo">Na dúvida, confira o valor no extrato de pagamentos de cada plataforma.</p>
     <div class="linha2">${Object.entries(CANAIS).map(([k, c]) => campo(`${c.nome} (%)`, `<input name="${k}" inputmode="decimal" value="${String(S.taxas[k] || 0).replace('.', ',')}">`)).join('')}</div>`,
   { enviar: fd => {
     const novo = {};
@@ -1305,19 +1759,27 @@ function formImportarICS() {
     }, `${plural(p.novos.length, 'período novo', 'períodos novos')}${p.mudaram.length ? ` e ${plural(p.mudaram.length, 'data atualizada', 'datas atualizadas')}` : ''}`);
   } });
 }
-function planoICS(eventos, imovel, canal) {
-  const corte = `${addMes(mesDe(hoje()), -1)}-01`, novos = [], mudaram = []; let iguais = 0, antigos = 0;
+function planoICS(eventos, imovel, canal, fonte = '') {
+  const corte = `${addMes(mesDe(hoje()), -1)}-01`, novos = [], mudaram = [], ligar = []; let iguais = 0, antigos = 0;
   const nomeCanal = (CANAIS[canal] || CANAIS.outro).nome;
+  // bloqueio que só repete reservas que já estão no painel (o eco do link do painel na plataforma) não entra
+  const coberto = (de, ate) => { for (let d = de; d < ate; d = addDias(d, 1)) if (!S.reservas.some(x => ativa(x) && x.imovel === imovel && (!fonte || x.fonte !== fonte) && x.entrada <= d && d < x.saida)) return false; return true; };
   for (const ev of eventos) {
     if (ev.saida < corte) { antigos++; continue; }
     const id = ev.uid || `${ev.entrada}/${ev.saida}`;
-    const r = S.reservas.find(x => x.imovel === imovel && (x.uid === id || (ativa(x) && x.entrada === ev.entrada && x.saida === ev.saida)));
-    if (r) { if (r.uid === id && (r.entrada !== ev.entrada || r.saida !== ev.saida)) mudaram.push([r, ev]); else iguais++; continue; }
     const bloqueio = canal !== 'booking' && /not available|unavailable|blocked|indispon|bloque/i.test(ev.resumo || '');
+    let r = S.reservas.find(x => x.imovel === imovel && x.uid === id);
+    if (r) { if (r.entrada !== ev.entrada || r.saida !== ev.saida) mudaram.push([r, ev]); else iguais++; continue; }
+    r = S.reservas.find(x => x.imovel === imovel && ativa(x) && x.entrada === ev.entrada && x.saida === ev.saida);
+    if (r) { iguais++; if (fonte && !r.uid && !bloqueio && !r.bloqueio) ligar.push([r, id]); continue; }
+    if (bloqueio && coberto(ev.entrada, ev.saida)) { iguais++; continue; }
     const generico = !ev.resumo || /^(reserved|reservado|closed|booked|airbnb|booking)\b/i.test(ev.resumo);
-    novos.push({ id: uid(), uid: id, imovel, hospede: bloqueio ? `Bloqueado no ${nomeCanal}` : generico ? `Reserva ${nomeCanal}` : ev.resumo.slice(0, 80), fone: '', canal: CANAIS[canal] ? canal : 'outro', entrada: ev.entrada, saida: ev.saida, pessoas: 0, total: 0, taxa: 0, recebido: 0, obs: '', status: 'confirmada', bloqueio, chkE: {}, chkS: {}, msgs: [], criada: hoje() });
+    const nova = { id: 'ics-' + hashTexto(`${imovel}|${id}`), uid: id, imovel, hospede: bloqueio ? `Bloqueado no ${nomeCanal}` : generico ? `Reserva ${nomeCanal}` : ev.resumo.slice(0, 80), fone: '', canal: CANAIS[canal] ? canal : 'outro', entrada: ev.entrada, saida: ev.saida, pessoas: 0, total: 0, taxa: 0, recebido: 0, obs: '', status: 'confirmada', bloqueio, chkE: {}, chkS: {}, msgs: [], criada: hoje() };
+    if (fonte) nova.fonte = fonte;
+    if (S.reservas.some(x => x.id === nova.id) || novos.some(x => x.id === nova.id)) nova.id = uid();
+    novos.push(nova);
   }
-  return { novos, mudaram, iguais, antigos };
+  return { novos, mudaram, ligar, iguais, antigos };
 }
 function previaICS(f) {
   const el = $('#ics-previa', f); if (!el || !icsLido) return;
@@ -1328,6 +1790,146 @@ function previaICS(f) {
   if (p.antigos) partes.push(`${p.antigos} antigos, que ficam de fora`);
   el.textContent = icsLido.length ? `Encontrei ${partes.join(', ')}. Depois de trazer, abra cada reserva para completar nome e valor.` : 'Não encontrei nenhum período neste arquivo. Confira se é o .ics do calendário.';
   el.classList.toggle('erro', !icsLido.length); el.hidden = false;
+}
+
+/* ---------- nuvem: telas ---------- */
+function blocoNuvem() {
+  if (!nuvem) {
+    return bloco('Nuvem e outros aparelhos', `<p class="calmo">Hoje tudo fica só neste aparelho. Ligue a nuvem para usar o painel no celular e no computador ao mesmo tempo, buscar sozinho o calendário do Airbnb e do Booking e receber o resumo do dia escrito pela IA.</p>
+      <p class="nota-ic">${ic('cadeado')}<span>Os dados vão cifrados com um código que só você tem. Nem quem cuida do servidor consegue ler.</span></p>
+      <div class="botoes">${S.exemplo ? '' : `<button class="btn" type="button" data-a="criar-conta">${ic('nuvem')}Ligar a nuvem</button>`}<button class="btn btn-sec" type="button" data-a="entrar-conta">${ic('chave')}Já tenho um código</button></div>
+      ${S.exemplo ? '<p class="dica">Para ligar a nuvem com os seus dados, toque antes em Começar do zero.</p>' : ''}`);
+  }
+  const e = estadoNuvem();
+  const ia = S.perfil.ia === false ? 'Desligado' : !infoServidor ? 'Conferindo…' : infoServidor.ia ? 'Ligado. Escreve o resumo do Início uma vez por dia.' : 'Ainda não ligado no servidor';
+  return bloco('Nuvem e outros aparelhos', `<p id="nuvem-estado" class="estado-nuvem e-${e.k}" role="status"><i aria-hidden="true"></i><span>${esc(e.txt)}</span></p>
+    <p class="calmo">Este aparelho está ligado à sua conta. Para abrir o painel em outro celular ou no computador, use o código.</p>
+    <div class="botoes"><button class="btn btn-sec" type="button" data-a="ver-codigo">${ic('chave')}Ver o código</button><button class="btn btn-sec" type="button" data-a="sincronizar">${ic('atualizar')}Sincronizar agora</button></div>
+    <ul class="lista"><li><button class="item" type="button" data-a="ia-config"><span class="item-ic">${ic('brilho')}</span><span class="item-txt"><span class="item-t">Resumo do dia com IA</span><span class="item-s">${esc(ia)}</span></span>${ic('dir', 'seta')}</button></li></ul>`);
+}
+function blocoCalendarios() {
+  const st = lerCalStatus();
+  const linhas = S.imoveis.map(im => {
+    const cs = im.calendarios || [], xs = cs.map(c => st[c.id] || {});
+    const ok = Math.max(0, ...xs.map(x => x.ok || 0)), comErro = xs.filter(x => x.erro).length;
+    const sub = !cs.length ? 'Nenhum calendário ligado' : [plural(cs.length, 'calendário ligado', 'calendários ligados'), comErro ? plural(comErro, 'com problema', 'com problema') : ok ? `atualizado ${quando(ok)}` : nuvem ? '' : 'ligue a nuvem para buscar'].filter(Boolean).join(' · ');
+    return `<li><button class="item" type="button" data-a="ver-calendarios" data-id="${im.id}"><span class="item-ic">${ic('calendario')}</span><span class="item-txt"><span class="item-t">${esc(im.nome)}</span><span class="item-s">${sub}</span></span>${ic('dir', 'seta')}</button></li>`;
+  }).join('');
+  return bloco('Calendário do Airbnb e do Booking', `<p class="calmo">${nuvem ? 'Cole uma vez o link do calendário de cada plataforma. O painel busca sozinho a cada 30 minutos e te dá um link para as plataformas fecharem as datas umas das outras.' : 'Com a nuvem ligada, o painel busca sozinho o calendário de cada plataforma. Sem ela, dá para trazer o arquivo .ics na mão.'}</p>
+    ${linhas ? `<ul class="lista">${linhas}</ul>` : ''}
+    <div class="botoes"><button class="btn-mini" type="button" data-a="importar-ics">${ic('subir')}Trazer um arquivo .ics</button></div>`);
+}
+function verCodigo(novo = false) {
+  if (!nuvem) return;
+  const c = fmtCodigo(nuvem.codigo);
+  const txt = `Código do painel do imóvel: ${c}\nPara abrir em outro aparelho: ${linkConvite()}`;
+  folha(novo ? 'Nuvem ligada' : 'Código da sua conta', `
+    ${novo ? '<p class="calmo">Pronto: o painel deste aparelho já está guardado na nuvem, cifrado. Agora guarde o código abaixo.</p>' : ''}
+    <p class="codigo-grande" id="codigo-conta">${c}</p>
+    <p class="calmo">Com ele você abre o painel em outro celular ou no computador. Quem tiver o código vê e muda tudo, então não mande para outras pessoas. Se perder o código e os aparelhos, não tem como recuperar.</p>
+    <div class="botoes"><button class="btn btn-sec" type="button" data-a="copiar-codigo">${ic('copiar')}Copiar código</button><button class="btn btn-sec" type="button" data-a="copiar-convite">${ic('link')}Copiar link</button></div>
+    <div class="botoes"><a class="btn btn-sec" href="${esc(linkWhats('', txt))}" target="_blank" rel="noopener">${ic('balao')}Mandar para mim no WhatsApp</a></div>
+    ${novo ? '' : `<p class="rot rot-solto">Este aparelho</p><div class="botoes"><button class="btn-mini" type="button" data-a="desligar-nuvem">Desligar este aparelho</button><button class="btn-mini perigo" type="button" data-a="apagar-nuvem">Apagar a conta da nuvem</button></div>`}`,
+  { rodape: `<footer class="folha-pe"><button class="btn largo" type="button" data-a="fechar">${novo ? 'Já guardei o código' : 'Pronto'}</button></footer>` });
+}
+function formEntrar(pre = '') {
+  const perguntar = S.imoveis.length > 0 && !S.exemplo && !S.boasVindas;
+  folha('Entrar com o código', `<p class="calmo">No aparelho que já usa o painel, abra Ajustes › Nuvem › Ver o código. Digite aqui as 20 letras e números. Os tracinhos não fazem diferença.</p>
+    ${campo('Código da conta', `<input name="codigo" class="codigo-in" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" value="${esc(pre)}" ${pre ? '' : 'autofocus'}>`)}
+    ${perguntar ? `<fieldset class="campo"><legend>E o que já está neste aparelho?</legend><div class="opcs-col">${radios('modo', [['juntar', '<b>Juntar</b> com o que está na nuvem'], ['substituir', '<b>Trocar</b> pelo que está na nuvem (o deste aparelho some)']], 'juntar', 'opc-linha')}</div></fieldset>` : ''}`,
+  { botao: 'Entrar', attrs: 'data-form="entrar"', enviar: (fd, f) => {
+    const codigo = limparCodigo(fd.get('codigo'));
+    if (!codigo) { erro('O código tem 20 letras e números. Confira se copiou inteiro.'); return false; }
+    if (nuvem?.codigo === codigo) { fechar(); toast('Este aparelho já está nessa conta.'); return false; }
+    const btn = $('button[type="submit"]', f);
+    btn.disabled = true; btn.textContent = 'Entrando…';
+    entrarConta(codigo, perguntar ? fd.get('modo') : 'substituir').then(() => {
+      fechar(); irPara('inicio');
+      toast('Pronto. Este aparelho está ligado à nuvem.');
+      conferirServidor().then(() => { render(); atualizarCalendarios().catch(() => {}); pedirResumoIA(); });
+    }, e => { btn.disabled = false; btn.textContent = 'Entrar'; erro(e.message); });
+    return false;
+  } });
+}
+function formIA() {
+  folha('Resumo do dia com IA', `
+    <p class="calmo">Uma vez por dia, e quando você toca em Atualizar, o painel manda para a IA (o Claude, da Anthropic) os números do mês, as entradas e saídas dos próximos dias com o primeiro nome dos hóspedes, os alertas e as tarefas. Telefones, observações e o código da conta não vão.</p>
+    <p class="calmo">A IA devolve um resumo curto do dia e até três sugestões, que aparecem no Início.</p>
+    ${infoServidor && !infoServidor.ia ? '<p class="dica erro">A IA ainda não foi ligada no servidor. Enquanto isso, o Início mostra o resumo feito pelas regras do painel.</p>' : ''}
+    <fieldset class="campo"><legend>Resumo com IA</legend><div class="chips">${radios('ia', [['1', 'Ligado'], ['0', 'Desligado']], S.perfil.ia !== false ? '1' : '0', 'chip')}</div></fieldset>`,
+  { enviar: fd => {
+    const lig = fd.get('ia') === '1';
+    mudar(() => { S.perfil.ia = lig; }, lig ? 'Resumo com IA ligado' : 'Resumo com IA desligado', false);
+    if (lig) pedirResumoIA();
+  } });
+}
+const hostDe = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+function verCalendarios(id) {
+  const im = imovelPor(id); if (!im) return;
+  const st = lerCalStatus(), cs = im.calendarios || [];
+  const itens = cs.length ? `<ul class="lista">${cs.map(c => {
+    const x = st[c.id] || {}, nome = (CANAIS[c.canal] || CANAIS.outro).nome;
+    const est = x.erro ? `<span class="cal-erro">${ic('alerta')}${esc(x.erro)}</span>` : x.ok ? `${plural(x.n || 0, 'período', 'períodos')} · ${quando(x.ok)}` : nuvem ? 'Ainda não buscado' : 'Ligue a nuvem para buscar';
+    return `<li class="item cal-link"><span class="item-ic"><i class="ponto c-${esc(c.canal)}"></i></span><span class="item-txt"><span class="item-t">${nome}</span><span class="item-s corta">${esc(hostDe(c.url))}</span><span class="item-s">${est}</span></span><button class="ic-btn" type="button" data-a="cal-remover" data-id="${c.id}" data-imovel="${im.id}" aria-label="Tirar o calendário do ${nome}">${ic('lixo')}</button></li>`;
+  }).join('')}</ul>` : '<p class="calmo">Nenhum calendário ligado a este imóvel ainda.</p>';
+  const linkCopia = (rot, url) => `<div class="link-copia"><span class="rot">${rot}</span><code>${esc(url)}</code><button class="btn-mini" type="button" data-a="copiar-link" data-link="${esc(url)}">${ic('copiar')}Copiar</button></div>`;
+  const exportar = !nuvem ? '<p class="calmo">Ligue a nuvem em Ajustes para ganhar o link do painel.</p>'
+    : im.agenda ? `${linkCopia('Para colar no Airbnb', linkAgenda(im, 'airbnb'))}${linkCopia('Para colar no Booking', linkAgenda(im, 'booking'))}
+      <p class="dica">O link mostra só os dias ocupados, sem nomes nem valores. As plataformas leem de tempos em tempos (o Airbnb, a cada poucas horas): numa reserva de última hora, feche as datas lá também.</p>`
+    : `<div class="botoes"><button class="btn btn-sec" type="button" data-a="agenda-criar" data-id="${im.id}">${ic('link')}Criar o link do painel</button></div>`;
+  folha(`Calendários · ${esc(im.nome)}`, `
+    <h3 class="folha-sub">Trazer das plataformas</h3>
+    ${itens}
+    ${cs.length && nuvem ? `<div class="botoes"><button class="btn-mini" type="button" data-a="cal-buscar" ${buscandoCal ? 'disabled' : ''}>${ic('atualizar')}${buscandoCal ? 'Buscando…' : 'Buscar agora'}</button></div>` : ''}
+    <fieldset class="campo"><legend>Ligar um calendário</legend><div class="chips">${radios('canal', [['airbnb', '<i class="ponto c-airbnb"></i>Airbnb'], ['booking', '<i class="ponto c-booking"></i>Booking'], ['outro', '<i class="ponto c-outro"></i>Outro']], 'airbnb', 'chip')}</div></fieldset>
+    ${campo('Link do calendário (.ics)', `<input name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.airbnb.com.br/calendar/ical/…">`, 'No Airbnb: Calendário › Disponibilidade › Conectar calendários › Exportar calendário. No Booking: Calendário › Sincronizar calendários › Exportar. Copie o link e cole aqui.')}
+    <div class="botoes"><button class="btn" type="submit">${ic('mais')}Ligar este calendário</button></div>
+    <h3 class="folha-sub">Levar para as plataformas</h3>
+    <p class="calmo">Cole o link do painel na opção de importar calendário de cada plataforma. Assim uma reserva direta, ou de outra plataforma, fecha as datas lá também.</p>
+    ${exportar}`,
+  { attrs: 'data-form="calendarios"', refazer: () => verCalendarios(id), rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Pronto</button></footer>`, enviar: fd => {
+    const bruto = String(fd.get('url') || '').trim();
+    if (!bruto) { erro('Cole o link do calendário.'); return false; }
+    const u = urlCalendario(bruto);
+    if (u.erro) { erro(u.erro); return false; }
+    const atual = imovelPor(id); if (!atual) return true;
+    if ((atual.calendarios || []).some(c => c.url === u.url)) { erro('Esse calendário já está ligado.'); return false; }
+    const canal = u.canal || fd.get('canal') || 'outro', novo = { id: uid(), canal, url: u.url };
+    mudar(() => { const x = imovelPor(id); x.calendarios = [...(x.calendarios || []), novo]; }, `Calendário do ${(CANAIS[canal] || CANAIS.outro).nome} ligado`, false);
+    refazerFolha();
+    if (nuvem) atualizarCalendarios({ so: novo.id, avisar: true }).catch(() => {});
+    return false;
+  } });
+}
+function lerConvite() {
+  const m = /^#entrar=([A-Za-z0-9-]+)/.exec(location.hash);
+  if (!m) return false;
+  history.replaceState(null, '', location.pathname + location.search + (S.boasVindas ? '' : '#' + ui.aba));
+  formEntrar(m[1]);
+  return true;
+}
+function iniciarNuvem() {
+  dlg.addEventListener('close', () => {
+    if (calPendente) { const x = calPendente; calPendente = null; setTimeout(() => aplicarCalendarios(x), 0); }
+    if (sinc.pendente && nuvem) { sinc.pendente = false; agendarSinc(300); }
+  });
+  setInterval(() => {
+    if (document.visibilityState !== 'visible' || !nuvem || !pronto) return;
+    if (!sinc.rodando && Date.now() - (nuvem.ultimo || 0) > 50 * 1000) sincronizar();
+    atualizarCalendarios().catch(() => {});
+    pedirResumoIA();
+  }, 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !nuvem || !pronto) return;
+    sincronizar().then(() => { atualizarCalendarios().catch(() => {}); pedirResumoIA(); });
+  });
+  window.addEventListener('online', () => { if (nuvem && pronto) sincronizar(); });
+  if (!nuvem) return;
+  Promise.all([conferirServidor(), sincronizar()]).then(() => {
+    render();
+    atualizarCalendarios().catch(() => {});
+    pedirResumoIA();
+  });
 }
 
 /* ---------- relatório do mês ---------- */
@@ -1507,6 +2109,44 @@ const ACOES = {
   taxas: formTaxas,
   perfil: formPerfil,
   'importar-ics': formImportarICS,
+  'ver-calendarios': b => { fechar(); verCalendarios(idDe(b)); },
+  'cal-remover': b => {
+    const im = imovelPor(b.dataset.imovel), c = im?.calendarios?.find(x => x.id === idDe(b)); if (!c) return;
+    mudar(() => { im.calendarios = im.calendarios.filter(x => x.id !== c.id); }, 'Calendário tirado. As reservas que vieram dele continuam.');
+    refazerFolha();
+  },
+  'cal-buscar': () => { atualizarCalendarios({ forcar: true, avisar: true }).catch(() => {}); refazerFolha(); },
+  'agenda-criar': b => {
+    const im = imovelPor(idDe(b)); if (!im || !nuvem) return;
+    mudar(() => { im.agenda = novoToken(); }, 'Link do painel criado', false);
+    refazerFolha(); sincronizar();
+  },
+  'copiar-link': b => copiar(b.dataset.link, 'Link copiado'),
+
+  'criar-conta': async b => {
+    if (b.disabled) return;
+    b.disabled = true;
+    try { await criarConta(); render(); verCodigo(true); conferirServidor().then(() => { render(); pedirResumoIA(); }); }
+    catch (e) { toast(e.message); }
+    finally { b.disabled = false; }
+  },
+  'entrar-conta': () => formEntrar(),
+  'ver-codigo': () => verCodigo(),
+  'copiar-codigo': () => copiar(fmtCodigo(nuvem?.codigo), 'Código copiado'),
+  'copiar-convite': () => copiar(linkConvite(), 'Link copiado'),
+  sincronizar: async () => {
+    if (!nuvem) return;
+    await sincronizar();
+    toast(nuvem?.erro ? nuvem.erro : 'Tudo sincronizado');
+    atualizarCalendarios({ forcar: true }).catch(() => {});
+  },
+  'desligar-nuvem': () => confirmar('Desligar este aparelho da nuvem?', 'Os dados continuam neste aparelho, mas param de sincronizar. Para religar, use o código.', 'Desligar', () => { desligarNuvem(); render(); toast('Aparelho desligado da nuvem'); }),
+  'apagar-nuvem': () => confirmar('Apagar a conta da nuvem?', 'A cópia na nuvem e os links de agenda somem. Este e os outros aparelhos ficam com o que já têm, mas param de sincronizar. Não dá para desfazer.', 'Apagar da nuvem', async () => {
+    try { const k = await chaves(); await api(`/cofre/${k.id}`, { metodo: 'DELETE', auth: k.auth }); desligarNuvem(); render(); toast('Conta apagada da nuvem'); }
+    catch (e) { toast(e.message); }
+  }),
+  'ia-config': formIA,
+  'ia-atualizar': () => { pedirResumoIA({ forcar: true }); },
 
   relatorio: b => verRelatorio(b.dataset.mes || ui.finMes),
   'rel-copiar': b => copiar(relatorio(b.dataset.mes).texto.replace(/\*/g, ''), 'Resumo copiado'),
@@ -1523,7 +2163,7 @@ const ACOES = {
     if (S.imoveis.length && !S.exemplo) confirmar('Trocar tudo pelo exemplo?', 'O exemplo entra no lugar do que você anotou. Baixe um backup antes, se quiser guardar.', 'Trocar pelo exemplo', carregar);
     else carregar();
   },
-  'comecar-zero': () => confirmar('Apagar tudo e começar do zero?', S.exemplo ? 'O exemplo some e o painel fica vazio, pronto para o seu imóvel.' : 'Imóveis, reservas, tarefas e despesas somem deste aparelho. Baixe um backup antes, se quiser guardar.', 'Apagar tudo', () => {
+  'comecar-zero': () => confirmar('Apagar tudo e começar do zero?', S.exemplo ? 'O exemplo some e o painel fica vazio, pronto para o seu imóvel.' : nuvem ? 'Imóveis, reservas, tarefas e despesas somem deste aparelho, da nuvem e dos outros aparelhos ligados à conta. Baixe um backup antes, se quiser guardar.' : 'Imóveis, reservas, tarefas e despesas somem deste aparelho. Baixe um backup antes, se quiser guardar.', 'Apagar tudo', () => {
     const { nome, tema } = S.perfil;
     mudar(() => { S = vazio(); S.perfil.nome = nome; S.perfil.tema = tema; }, 'Painel zerado');
     irPara('inicio');
@@ -1591,7 +2231,7 @@ document.addEventListener('scroll', e => { if (e.target.id === 'cal-rolo') ui.ca
 let ajusteTimer;
 window.addEventListener('resize', () => { clearTimeout(ajusteTimer); ajusteTimer = setTimeout(() => { if (ui.aba === 'calendario' && pronto && !S.boasVindas) ajustarCalendario(); }, 120); });
 window.addEventListener('afterprint', () => { $('#impressao').innerHTML = ''; });
-window.addEventListener('hashchange', () => { if (!S.boasVindas) irPara(location.hash.slice(1)); });
+window.addEventListener('hashchange', () => { if (lerConvite()) return; if (!S.boasVindas) irPara(location.hash.slice(1)); });
 document.addEventListener('keydown', e => {
   if (S.boasVindas || dlg.open || e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'n' && S.imoveis.length) { e.preventDefault(); formReserva(''); }
@@ -1607,9 +2247,11 @@ if (document.fonts?.ready) document.fonts.ready.then(() => { if (ui.aba === 'cal
 (async () => {
   ui.aba = ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'inicio';
   S = await carregar();
-  await conferirArmazenamento();
+  await Promise.all([conferirArmazenamento(), carregarNuvem()]);
   pronto = true;
   if (!S.boasVindas) await salvar(); // regrava nas duas cópias (e testa se o navegador deixa)
   render();
+  lerConvite();
+  iniciarNuvem();
 })();
 })();

@@ -1,2 +1,5 @@
 .claude/
 scratchpad/
+node_modules/
+.wrangler/
+.dev.vars
