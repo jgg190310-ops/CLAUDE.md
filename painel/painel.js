@@ -183,6 +183,7 @@ const MENSAGENS_PADRAO = [
 ];
 
 /* ---------- estado ---------- */
+let CV = null; // a área de compra e venda (casas.js), ligada mais abaixo
 function vazio() {
   return {
     v: 2, exemplo: false, boasVindas: false,
@@ -192,6 +193,7 @@ function vazio() {
     mensagens: MENSAGENS_PADRAO.map(m => ({ ...m })),
     checklist: { entrada: [...CHK_ENTRADA], saida: [...CHK_SAIDA] },
     hospedes: {},
+    casas: [], leiloes: [], cv: null, // compra, reforma e venda: quem cuida é o casas.js
   };
 }
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -274,6 +276,7 @@ function exemplo() {
     { id: uid(), imovel: A.id, nome: 'Alta temporada (verão)', inicio: `${anoVerao}-01-03`, fim: `${anoVerao}-01-31`, diaria: 680 },
   ];
   s.hospedes[norm('Família Andrade')] = { nota: 'Sempre vem em julho. Gosta de check-in mais cedo.' };
+  if (CV) CV.exemplo(s);
   return s;
 }
 
@@ -290,6 +293,8 @@ function migrar(s) {
   // versão 1 sugeria 3% para o Airbnb (taxa dividida). No Brasil, em 2026, o padrão virou a taxa única de 16%.
   if (!(s.v >= 2) && out.taxas.airbnb === 3) out.taxas.airbnb = 16;
   out.v = 2;
+  for (const k of ['casas', 'leiloes']) if (!Array.isArray(out[k])) out[k] = [];
+  if (CV) CV.migrar(out);
   return out;
 }
 
@@ -965,8 +970,13 @@ function preencher(texto, r) {
 }
 
 /* ---------- peças da interface ---------- */
-const ui = { aba: 'inicio', mes: mesDe(hoje()), finMes: mesDe(hoje()), resSeg: 'proximas', tarTipo: '', busca: '', calScroll: null };
+const ui = { aba: 'inicio', mes: mesDe(hoje()), finMes: mesDe(hoje()), resSeg: 'proximas', tarTipo: '', busca: '', calScroll: null, vCasa: null, vSub: 'resumo', vFiltro: '', vLote: null, vLeilao: 'lista', vCalc: null };
 const ABAS = ['inicio', 'calendario', 'reservas', 'tarefas', 'financeiro', 'ajustes'];
+/* Duas áreas no mesmo painel: temporada (as abas de sempre) e compra e venda (abas que começam com "v-"). */
+const K_AREA = 'painel:area';
+const areaV = () => !!CV && (ui.aba.startsWith('v-') || (ui.aba === 'ajustes' && ui.areaAjustes === 'v'));
+const inicioDaArea = () => (areaV() ? 'v-inicio' : 'inicio');
+const abaDoEndereco = () => { const h = location.hash.slice(1); return h === 'vendas' ? 'v-inicio' : h; };
 
 const limita = p => Math.min(1, Math.max(0, p || 0));
 const medidor = (p, rotulo) => `<div class="medidor" role="meter" aria-label="${esc(rotulo)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(limita(p) * 100)}"><span style="width:${(limita(p) * 100).toFixed(1)}%"></span></div>`;
@@ -985,7 +995,7 @@ const bloco = (titulo, corpo, acao = '', cls = '') => `<section class="bloco ${c
 const linkAcao = (txt, acao, attrs = '') => `<button class="topo-link" type="button" data-a="${acao}" ${attrs}>${txt}${ic('dir')}</button>`;
 const navMes = (ym, acao) => `<div class="mesnav" role="group" aria-label="Mês"><button type="button" class="ic-btn" data-a="${acao}" data-d="-1" aria-label="Mês anterior">${ic('esq')}</button><span class="mesnav-m" aria-live="polite">${maiuscula(rotMes(ym))}</span><button type="button" class="ic-btn" data-a="${acao}" data-d="1" aria-label="Próximo mês">${ic('dir')}</button>${ym !== mesDe(hoje()) ? `<button type="button" class="btn-mini" data-a="${acao}" data-d="0">Hoje</button>` : ''}</div>`;
 function bannerExemplo() {
-  return `<div class="exemplo-faixa"><p><b>Você está vendo um exemplo.</b> Duas casas inventadas, para mostrar como o painel fica com dados.</p><button class="btn-mini" type="button" data-a="comecar-zero">Começar do zero</button></div>`;
+  return `<div class="exemplo-faixa"><p><b>Você está vendo um exemplo.</b> ${areaV() ? 'Cinco casas e três leilões inventados' : 'Duas casas inventadas'}, para mostrar como o painel fica com dados.</p><button class="btn-mini" type="button" data-a="comecar-zero">Começar do zero</button></div>`;
 }
 function primeiroPasso() {
   return `<section class="passo"><span class="passo-ic">${ic('casa')}</span><h2>Comece cadastrando o seu imóvel</h2><p>Com o imóvel cadastrado, você anota as reservas e o painel monta o calendário, os alertas e o financeiro sozinho.</p><button class="btn" type="button" data-a="novo-imovel">${ic('mais')}Cadastrar imóvel</button></section>`;
@@ -1009,8 +1019,10 @@ function itemTarefa(x, comData = true) {
 }
 
 /* ---------- boas-vindas ---------- */
+const MARCA_SVG = '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>';
 function viewBoasVindas() {
   const preco = PIX.valor ? `${PIX.valor} por Pix, uma vez só` : 'Pagamento único, por Pix';
+  if (areaV()) return CV.intro(preco, MARCA_SVG);
   return `<section class="bv intro">
     <div class="intro-topo">
       <p class="intro-marca" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>Chave</p>
@@ -1331,7 +1343,8 @@ function viewAjustes() {
   const chk = `<ul class="lista">${[['entrada', 'Entrada do hóspede', 'entra'], ['saida', 'Saída do hóspede', 'sai']].map(([k, n, i]) => `<li><button class="item" type="button" data-a="checklist" data-lado="${k}"><span class="item-ic">${ic(i)}</span><span class="item-txt"><span class="item-t">${n}</span><span class="item-s">${plural(S.checklist[k].length, 'item', 'itens')}</span></span>${ic('dir', 'seta')}</button></li>`).join('')}</ul>`;
   const taxas = `<p class="calmo">${Object.entries(CANAIS).map(([k, c]) => `${c.nome} ${String(S.taxas[k] || 0).replace('.', ',')}%`).join(' · ')}. O painel usa esses números para sugerir a taxa de cada reserva. Confira com o que cada plataforma cobra de você.</p>`;
   return cabeca('Ajustes', 'Imóveis, preços, mensagens e os seus dados.')
-    + bloco('Imóveis', imoveis, linkAcao('Adicionar', 'novo-imovel'))
+    + (areaV() ? CV.blocoPadroes() : '')
+    + bloco(areaV() ? 'Imóveis de temporada' : 'Imóveis', imoveis, linkAcao('Adicionar', 'novo-imovel'))
     + `<div class="duas">${bloco('Preços por época', epocasHtml, linkAcao('Adicionar', 'nova-epoca'))}${bloco('Mensagens prontas', msgs, linkAcao('Adicionar', 'novo-modelo'))}</div>`
     + `<div class="duas">${bloco('Checklists', chk)}${bloco('Taxas das plataformas', taxas, linkAcao('Mudar', 'taxas'))}</div>`
     + blocoNuvem()
@@ -1498,7 +1511,12 @@ function mostrarTrava(on) {
 }
 
 function render() {
+  const v = areaV();
   $$('[data-a="ir"][data-nav]').forEach(a => a.setAttribute('aria-current', a.dataset.aba === ui.aba ? 'page' : 'false'));
+  $$('[data-a="area"]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.area === 'v') === v)));
+  document.body.classList.toggle('area-v', v);
+  document.body.classList.toggle('sem-vendas', !CV);
+  $$('.marca[data-a="ir"]').forEach(a => { a.dataset.aba = v ? 'v-inicio' : 'inicio'; a.setAttribute('href', v ? '#v-inicio' : '#inicio'); });
   const inicial = S.perfil.nome.trim().charAt(0).toUpperCase();
   $('#avatar').innerHTML = inicial ? `<span>${esc(inicial)}</span>` : ic('ajustes');
   document.body.classList.toggle('modo-bv', !!S.boasVindas);
@@ -1508,16 +1526,22 @@ function render() {
   if (S.boasVindas) { mostrarTrava(false); $('#v').innerHTML = avisoArmazenamento() + viewBoasVindas(); fab.hidden = true; return; }
   if (!S.exemplo && LIC.k !== chaveLic()) { conferirLicenca().then(() => render()); return; } // confere em milissegundos e volta
   $('#v').innerHTML = avisoArmazenamento() + (S.exemplo ? bannerExemplo() : '') + VIEWS[ui.aba]();
-  const f = FAB[ui.aba];
-  fab.hidden = !f || !S.imoveis.length;
+  const f = ui.aba.startsWith('v-') ? CV.fabDe(ui.aba) : FAB[ui.aba];
+  fab.hidden = !f || (!ui.aba.startsWith('v-') && !S.imoveis.length);
   if (f) { fab.setAttribute('aria-label', f[0]); $('#fab-txt').textContent = f[0]; fab.dataset.acao = f[1]; }
   if (ui.aba === 'calendario') ajustarCalendario();
   mostrarTrava(travado());
 }
 function irPara(aba, extra = {}) {
+  if (aba === 'vendas') aba = 'v-inicio';
   if (!ABAS.includes(aba)) aba = 'inicio';
   const mudou = ui.aba !== aba;
-  ui.aba = aba; Object.assign(ui, extra);
+  if (aba === 'ajustes') ui.areaAjustes = extra.areaAjustes || (ui.aba === 'ajustes' ? ui.areaAjustes : areaV() ? 'v' : '');
+  ui.aba = aba;
+  if (aba === 'v-casas') ui.vCasa = null; // tocar na aba volta para a lista; para abrir uma casa, vem no "extra"
+  if (aba === 'v-leiloes') ui.vLote = null;
+  Object.assign(ui, extra);
+  lsGravar(K_AREA, areaV() ? 'v' : '');
   if (mudou) { ui.busca = ''; ui.calScroll = null; }
   if (location.hash.slice(1) !== aba) history.replaceState(null, '', '#' + aba);
   render();
@@ -2209,6 +2233,7 @@ function excluirCom(titulo, texto, fn, msg) {
 const ACOES = {
   fechar,
   ir: b => { fechar(); irPara(b.dataset.aba); },
+  area: b => { if ((b.dataset.area === 'v') === areaV()) return; fechar(); irPara(b.dataset.area === 'v' ? 'v-inicio' : 'inicio'); window.scrollTo(0, 0); },
   fab: () => { const a = $('#fab').dataset.acao; if (ACOES[a]) ACOES[a]({ dataset: {} }); },
   'confirmar-ok': () => { const fn = confirmarFn; confirmarFn = null; fechar(); if (fn) fn(); },
 
@@ -2349,14 +2374,14 @@ const ACOES = {
   'lic-chave': () => copiar(PIX.chave, 'Chave Pix copiada'),
   'lic-copiar': b => copiar(b.dataset.cod, 'Código copiado'),
   'carregar-exemplo': () => {
-    const carregar = () => { const { nome, tema } = S.perfil; mudar(() => { S = exemplo(); S.perfil.nome = nome; S.perfil.tema = tema; }, 'Exemplo carregado'); irPara('inicio'); };
-    if (S.imoveis.length && !S.exemplo) confirmar('Trocar tudo pelo exemplo?', 'O exemplo entra no lugar do que você anotou. Baixe um backup antes, se quiser guardar.', 'Trocar pelo exemplo', carregar);
+    const carregar = () => { const { nome, tema } = S.perfil; mudar(() => { S = exemplo(); S.perfil.nome = nome; S.perfil.tema = tema; }, 'Exemplo carregado'); irPara(inicioDaArea()); };
+    if ((S.imoveis.length || S.casas.length || S.leiloes.length) && !S.exemplo) confirmar('Trocar tudo pelo exemplo?', 'O exemplo entra no lugar do que você anotou. Baixe um backup antes, se quiser guardar.', 'Trocar pelo exemplo', carregar);
     else carregar();
   },
-  'comecar-zero': () => confirmar('Apagar tudo e começar do zero?', S.exemplo ? 'O exemplo some e o painel fica vazio, pronto para o seu imóvel.' : nuvem ? 'Imóveis, reservas, tarefas e despesas somem deste aparelho, da nuvem e dos outros aparelhos ligados à conta. Baixe um backup antes, se quiser guardar.' : 'Imóveis, reservas, tarefas e despesas somem deste aparelho. Baixe um backup antes, se quiser guardar.', 'Apagar tudo', () => {
+  'comecar-zero': () => confirmar('Apagar tudo e começar do zero?', S.exemplo ? 'O exemplo some e o painel fica vazio, pronto para os seus imóveis.' : nuvem ? 'Imóveis, reservas, tarefas, despesas, casas à venda e leilões somem deste aparelho, da nuvem e dos outros aparelhos ligados à conta. Baixe um backup antes, se quiser guardar.' : 'Imóveis, reservas, tarefas, despesas, casas à venda e leilões somem deste aparelho. Baixe um backup antes, se quiser guardar.', 'Apagar tudo', () => {
     const { nome, tema } = S.perfil;
     mudar(() => { const s = novoPainel(); s.perfil.nome = nome; s.perfil.tema = tema; S = s; }, 'Painel zerado');
-    irPara('inicio');
+    irPara(inicioDaArea());
   }),
 
   'cal-mes': b => { const d = Number(b.dataset.d); ui.mes = d ? addMes(ui.mes, d) : mesDe(hoje()); ui.calScroll = null; render(); },
@@ -2365,7 +2390,19 @@ const ACOES = {
   'res-seg': b => { ui.resSeg = b.dataset.seg; render(); },
   'tar-tipo': b => { ui.tarTipo = b.dataset.tipo || ''; render(); },
 };
-const marcaDe = b => `${b.dataset.a}|${b.dataset.id || b.dataset.d || b.dataset.seg || b.dataset.tipo || b.dataset.mes || ''}`;
+/* ---------- a área de compra e venda ----------
+   O casas.js é carregado antes deste arquivo e deixa uma função pronta. Aqui ela
+   recebe as peças do painel e devolve as abas, as telas e as ações da área. */
+if (typeof window.ChaveVendas === 'function') {
+  CV = window.ChaveVendas({
+    estado: () => S, ui, render, irPara, mudar, folha, fechar, erro, excluirCom, toast, copiar, linkWhats, saudacao, vazioBox,
+    imprimir: html => { $('#impressao').innerHTML = html; fechar(); setTimeout(() => window.print(), 60); },
+    esc, ic, uid, din, din0, lerValor, valorOu0, plural, soma, r2, hoje, parse, ehData, addDias, difDias, mesDe, addMes, diasNoMes, pad, feriado,
+    rotData, rotDataBR, rotDataLonga, rotDia, MES_C, cabeca, bloco, linkAcao, medidor, campo, radios, inputValor, td, $,
+  });
+  ABAS.push(...CV.ABAS); Object.assign(VIEWS, CV.VIEWS); Object.assign(ACOES, CV.ACOES);
+}
+const marcaDe = b => `${b.dataset.a}|${b.dataset.id || b.dataset.d || b.dataset.seg || b.dataset.tipo || b.dataset.mes || b.dataset.sub || b.dataset.etapa || b.dataset.k || b.dataset.v || ''}`;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const fn = ACOES[b.dataset.a]; if (!fn) return;
@@ -2379,10 +2416,11 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'bv-form') {
     e.preventDefault();
     const nome = String(new FormData(e.target).get('nome') || '').trim(), modo = e.submitter?.value || 'zero', tema = S.perfil.tema;
+    const naV = areaV();
     S = modo === 'exemplo' ? exemplo() : novoPainel();
     S.boasVindas = false; S.perfil.nome = nome; S.perfil.tema = tema;
-    irPara('inicio');
-    salvar().then(() => (modo === 'exemplo' ? null : conferirLicenca())).then(() => { if (!falhouSalvar && !armaz.privado && !travado()) toast(modo === 'exemplo' ? 'Exemplo carregado. Para apagar, toque em Começar do zero.' : 'Tudo pronto. Comece cadastrando o seu imóvel.'); });
+    irPara(naV ? 'v-inicio' : 'inicio');
+    salvar().then(() => (modo === 'exemplo' ? null : conferirLicenca())).then(() => { if (!falhouSalvar && !armaz.privado && !travado()) toast(modo === 'exemplo' ? 'Exemplo carregado. Para apagar, toque em Começar do zero.' : naV ? 'Tudo pronto. Comece cadastrando uma casa ou um leilão.' : 'Tudo pronto. Comece cadastrando o seu imóvel.'); });
     return;
   }
   if (e.target.dataset.form === 'liberar') {
@@ -2391,6 +2429,7 @@ document.addEventListener('submit', e => {
     liberarCom(new FormData(e.target).get('codigo')).finally(() => { b.disabled = false; });
     return;
   }
+  if (CV && CV.aoEnviar(e)) return;
   const f = e.target.closest('[data-form="tarefa-rapida"]');
   if (!f) return;
   e.preventDefault();
@@ -2402,6 +2441,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'busca-res') { ui.busca = e.target.value; $('#res-lista').innerHTML = listaReservas(); return; }
+  if (CV && CV.aoDigitar(e)) return;
   const f = e.target.closest('form[data-form="reserva"]');
   if (f && e.target.name !== 'obs') atualizarFormReserva(f, e.target);
 });
@@ -2427,11 +2467,13 @@ document.addEventListener('scroll', e => { if (e.target.id === 'cal-rolo') ui.ca
 let ajusteTimer;
 window.addEventListener('resize', () => { clearTimeout(ajusteTimer); ajusteTimer = setTimeout(() => { if (ui.aba === 'calendario' && pronto && !S.boasVindas) ajustarCalendario(); }, 120); });
 window.addEventListener('afterprint', () => { $('#impressao').innerHTML = ''; });
-window.addEventListener('hashchange', () => { if (lerConvite() || lerLiberacao()) return; if (!S.boasVindas) irPara(location.hash.slice(1)); });
+window.addEventListener('hashchange', () => { if (lerConvite() || lerLiberacao()) return; if (!S.boasVindas) irPara(abaDoEndereco()); });
 document.addEventListener('keydown', e => {
   if (S.boasVindas || dlg.open || travado() || e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'n' && S.imoveis.length) { e.preventDefault(); formReserva(''); }
-  const k = { 1: 'inicio', 2: 'calendario', 3: 'reservas', 4: 'tarefas', 5: 'financeiro' }[e.key]; if (k) irPara(k);
+  const v = areaV();
+  if (e.key === 'n' && v) { e.preventDefault(); ACOES['v-nova-casa'](); }
+  else if (e.key === 'n' && S.imoveis.length) { e.preventDefault(); formReserva(''); }
+  const k = (v ? { 1: 'v-inicio', 2: 'v-casas', 3: 'v-leiloes', 4: 'v-calc', 5: 'v-financeiro' } : { 1: 'inicio', 2: 'calendario', 3: 'reservas', 4: 'tarefas', 5: 'financeiro' })[e.key]; if (k) irPara(k);
 });
 // virou o dia com o painel aberto: atualiza
 let diaVisto = hoje();
@@ -2441,7 +2483,7 @@ document.addEventListener('visibilitychange', () => {
 if (document.fonts?.ready) document.fonts.ready.then(() => { if (ui.aba === 'calendario' && pronto && !S.boasVindas) ajustarCalendario(); });
 
 (async () => {
-  ui.aba = ABAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'inicio';
+  ui.aba = ABAS.includes(abaDoEndereco()) ? abaDoEndereco() : CV && lsLer(K_AREA) === 'v' ? 'v-inicio' : 'inicio';
   S = await carregar();
   await Promise.all([conferirArmazenamento(), carregarNuvem()]);
   pronto = true;
