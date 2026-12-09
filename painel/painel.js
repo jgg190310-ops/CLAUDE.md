@@ -1324,7 +1324,11 @@ const PIX = {
   valor: '', // ex.: 'R$ 197'. Vazio: o valor é combinado na conversa
   whats: '553121810827',
 };
-const LIC_PUB = 'BN2eFtHVt/JCqAJz9sHIaGxUKwe+ALO087Vg9J5Dw/UgkrRMZzzRlx4MVGiJZLaHlL+ksyr1wykQGVk8gPB3gUc=';
+// chaves públicas aceitas. A secreta de cada uma fica só no aparelho de quem libera
+// (gerador.html). Para trocar de aparelho sem chave, junte a nova e mantenha as antigas.
+const LIC_PUBS = [
+  'BN2eFtHVt/JCqAJz9sHIaGxUKwe+ALO087Vg9J5Dw/UgkrRMZzzRlx4MVGiJZLaHlL+ksyr1wykQGVk8gPB3gUc=',
+];
 const K_LIC = 'painel:licenca';
 const LIC = { k: null, ok: false };
 function b32(bytes) {
@@ -1347,14 +1351,16 @@ const fmtPid = p => (p ? `${p.slice(0, 4)}-${p.slice(4)}` : '');
 const chaveLic = () => `${S.pid || ''}|${S.licenca || ''}`;
 const liberado = () => LIC.k === chaveLic() && LIC.ok;
 const travado = () => pronto && !S.boasVindas && !S.exemplo && !liberado();
-let pubLic = null;
+let pubsLic = null;
 async function codigoVale(pid, codigo) {
   const sig = deB32(codigo || '');
   if (!pid || !sig || sig.length !== 64) return false;
   try {
-    pubLic ||= crypto.subtle.importKey('raw', Uint8Array.from(atob(LIC_PUB), c => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await pubLic, sig, new TextEncoder().encode(`chave|1|${pid}|sempre`));
-  } catch (e) { pubLic = null; return false; }
+    pubsLic ||= Promise.all(LIC_PUBS.map(b => crypto.subtle.importKey('raw', Uint8Array.from(atob(b), c => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])));
+    const msg = new TextEncoder().encode(`chave|1|${pid}|sempre`);
+    for (const k of await pubsLic) if (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sig, msg)) return true;
+    return false;
+  } catch (e) { pubsLic = null; return false; }
 }
 function licAparelho() {
   try { const o = JSON.parse(localStorage.getItem(K_LIC)); return o && typeof o.pid === 'string' && o.pid ? o : null; } catch (e) { return null; }
