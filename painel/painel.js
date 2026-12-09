@@ -1010,19 +1010,58 @@ function itemTarefa(x, comData = true) {
 
 /* ---------- boas-vindas ---------- */
 function viewBoasVindas() {
-  return `<section class="bv">
-    <svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>
-    <h1 tabindex="-1">O painel do seu imóvel</h1>
-    <p class="bv-sub">Calendário único, reservas, limpeza, contas e o lucro do mês, num lugar só. Você anota a reserva e o painel avisa o que falta: pagamento, limpeza, conta vencendo.</p>
-    <form id="bv-form" class="bv-form" novalidate>
-      <label class="campo"><span>Como podemos te chamar?</span><input name="nome" autocomplete="given-name" maxlength="40" placeholder="Seu nome"></label>
-      <div class="bv-botoes">
-        <button class="btn largo" type="submit" name="modo" value="zero">Começar com o meu imóvel</button>
-        <button class="btn btn-sec largo" type="submit" name="modo" value="exemplo">Ver com um exemplo</button>
-        <button class="btn btn-sec largo" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button>
+  const preco = PIX.valor ? `${PIX.valor} por Pix, uma vez só` : 'Pagamento único, por Pix';
+  return `<section class="bv intro">
+    <div class="intro-topo">
+      <p class="intro-marca" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>Chave</p>
+      <p class="intro-selo">Para quem aluga casa por temporada</p>
+      <h1 tabindex="-1">O painel do seu imóvel</h1>
+      <p class="bv-sub">Airbnb, Booking e reservas diretas num calendário só. Você vê quem chega, quanto falta receber, a limpeza da semana e o lucro do mês, sem planilha e sem caderno.</p>
+      <form id="bv-form" class="bv-form" novalidate>
+        <label class="campo"><span>Como podemos te chamar?</span><input name="nome" autocomplete="given-name" maxlength="40" placeholder="Seu nome"></label>
+        <div class="bv-botoes">
+          <button class="btn largo" type="submit" name="modo" value="exemplo">Ver como funciona, com um exemplo</button>
+          <button class="btn btn-sec largo" type="submit" name="modo" value="zero">Começar com o meu imóvel</button>
+          <button class="btn-mini intro-outro" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button>
+        </div>
+      </form>
+    </div>
+
+    <figure class="intro-tela intro-tela-1"><img src="intro-inicio.jpg" width="624" height="1216" alt="A tela de início do painel: o resumo do dia, quanto entrou em reservas no mês, a meta, a ocupação e o lucro."></figure>
+
+    <div class="intro-bloco">
+      <h2>Tudo o que a casa pede, num lugar só</h2>
+      <ul class="intro-lista">
+        <li>${ic('calendario')}<div><b>Um calendário para todos os canais</b><span>Airbnb, Booking e reservas diretas juntas, uma linha por imóvel. Se duas reservas baterem, o painel avisa.</span></div></li>
+        <li>${ic('grafico')}<div><b>O dinheiro na ponta do lápis</b><span>Sinal, restante, as taxas de cada plataforma, as despesas e o lucro de verdade de cada mês.</span></div></li>
+        <li>${ic('tarefas')}<div><b>Limpeza e manutenção em dia</b><span>Checklist de entrada e de saída, quem limpa, quanto custa e as contas que vencem.</span></div></li>
+        <li>${ic('balao')}<div><b>Mensagens prontas para o WhatsApp</b><span>Confirmação, instruções de chegada, cobrança do restante e agradecimento, com um toque.</span></div></li>
+      </ul>
+    </div>
+
+    <div class="intro-bloco">
+      <h2>Veja por dentro</h2>
+      <div class="intro-galeria" tabindex="0" role="group" aria-label="Telas do painel. Role para o lado para ver todas.">
+        <figure class="intro-tela"><img src="intro-calendario.jpg" width="624" height="1216" loading="lazy" alt="O calendário: as reservas de cada casa, coloridas por canal."><figcaption>O mês inteiro de cada casa, com a cor de cada canal</figcaption></figure>
+        <figure class="intro-tela"><img src="intro-financeiro.jpg" width="624" height="1216" loading="lazy" alt="O financeiro: o lucro do mês, já sem as taxas e as despesas."><figcaption>O lucro do mês, já sem as taxas e as despesas</figcaption></figure>
+        <figure class="intro-tela"><img src="intro-tarefas.jpg" width="624" height="1216" loading="lazy" alt="As tarefas: limpeza, manutenção e compras de cada casa, por dia."><figcaption>Limpeza, manutenção e compras de cada casa</figcaption></figure>
       </div>
-    </form>
-    <p class="bv-nota">${ic('cadeado')}Tudo fica guardado neste aparelho. Se quiser usar em mais de um, dá para ligar a nuvem depois, com os dados cifrados.</p>
+    </div>
+
+    <div class="intro-bloco">
+      <h2>Como começar</h2>
+      <ol class="intro-passos">
+        <li><span><b>Veja o exemplo.</b> Duas casas inventadas, com meses de reservas, para você mexer à vontade.</span></li>
+        <li><span><b>Comece com o seu imóvel.</b> Cadastre a casa e traga as reservas do Airbnb e do Booking.</span></li>
+        <li><span><b>Libere o painel.</b> ${esc(preco)}, e ele é seu.</span></li>
+      </ol>
+      <div class="bv-botoes">
+        <button class="btn largo" type="submit" form="bv-form" name="modo" value="exemplo">Ver o exemplo</button>
+        <button class="btn btn-sec largo" type="submit" form="bv-form" name="modo" value="zero">Começar com o meu imóvel</button>
+      </div>
+    </div>
+
+    <p class="bv-nota">${ic('cadeado')}Tudo fica guardado no seu aparelho. Se quiser usar em mais de um, dá para ligar a nuvem depois, com os dados cifrados.</p>
   </section>`;
 }
 
