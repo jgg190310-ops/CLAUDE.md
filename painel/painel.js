@@ -1366,7 +1366,7 @@ const PIX = {
 // chaves públicas aceitas. A secreta de cada uma fica só no aparelho de quem libera
 // (gerador.html). Para trocar de aparelho sem chave, junte a nova e mantenha as antigas.
 const LIC_PUBS = [
-  'BN2eFtHVt/JCqAJz9sHIaGxUKwe+ALO087Vg9J5Dw/UgkrRMZzzRlx4MVGiJZLaHlL+ksyr1wykQGVk8gPB3gUc=',
+  'BAvY30Y/CUcJBBtELxBjefV2OiM0TfrXl0y67reB2k58mVqFayS23KsLziZT7fap8syNMx7nRfRXF+qUxSe3XYY=', // gerador do João, criada no celular dele (09/12/2026)
 ];
 const K_LIC = 'painel:licenca';
 const LIC = { k: null, ok: false };
