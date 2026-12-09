@@ -1319,9 +1319,9 @@ function aplicarTema(t = S.perfil.tema) {
    O número e o código andam com os dados (backup e nuvem) e ficam lembrados no
    aparelho, para o painel continuar liberado se a pessoa recomeçar do zero. */
 const PIX = {
-  copiaECola: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865802BR5912CHAVE PAINEL6006BRASIL62070503***6304AF44', // gerado com o QR (pix.svg): mude os dois juntos
+  copiaECola: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406300.005802BR5912CHAVE PAINEL6006BRASIL62070503***63048374', // gerado com o QR (pix.svg): mude os dois juntos
   chave: '29a5abb1-b397-43e5-9062-0d785f6b3655',
-  valor: '', // ex.: 'R$ 197'. Vazio: o valor é combinado na conversa
+  valor: 'R$ 300', // o mesmo valor vai dentro do QR e do copia e cola
   whats: '553121810827',
 };
 // chaves públicas aceitas. A secreta de cada uma fica só no aparelho de quem libera
