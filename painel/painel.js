@@ -1367,6 +1367,7 @@ const PIX = {
 // (gerador.html). Para trocar de aparelho sem chave, junte a nova e mantenha as antigas.
 const LIC_PUBS = [
   'BAvY30Y/CUcJBBtELxBjefV2OiM0TfrXl0y67reB2k58mVqFayS23KsLziZT7fap8syNMx7nRfRXF+qUxSe3XYY=', // gerador do João, criada no celular dele (09/12/2026)
+  'BC0YYTtUgLLI4W2oo3Ry2Xu/4lKFDleNCLjKUbPMCcpdBu21qkBcPQrdtbl21PYg6o1H4ZXKu628+rSlUKIMx1w=', // segundo gerador do João, no iPhone (09/12/2026)
 ];
 const K_LIC = 'painel:licenca';
 const LIC = { k: null, ok: false };
