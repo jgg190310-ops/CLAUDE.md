@@ -1312,6 +1312,145 @@ function aplicarTema(t = S.perfil.tema) {
   if (t === 'claro') r.dataset.theme = 'light'; else if (t === 'escuro') r.dataset.theme = 'dark'; else delete r.dataset.theme;
   try { localStorage.setItem('painel:tema', t || 'sistema'); } catch (e) { /* sem localStorage */ }
 }
+/* ---------- liberação: pagamento único por Pix ----------
+   O exemplo é livre. O painel de verdade abre depois do Pix: a pessoa manda o
+   comprovante com o número do painel, o João gera o código no gerador.html (com
+   a chave secreta, que só ele tem) e o código só vale para aquele número.
+   O número e o código andam com os dados (backup e nuvem) e ficam lembrados no
+   aparelho, para o painel continuar liberado se a pessoa recomeçar do zero. */
+const PIX = {
+  copiaECola: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865802BR5912CHAVE PAINEL6006BRASIL62070503***6304AF44', // gerado com o QR (pix.svg): mude os dois juntos
+  chave: '29a5abb1-b397-43e5-9062-0d785f6b3655',
+  valor: '', // ex.: 'R$ 197'. Vazio: o valor é combinado na conversa
+  whats: '553121810827',
+};
+const LIC_PUB = 'BN2eFtHVt/JCqAJz9sHIaGxUKwe+ALO087Vg9J5Dw/UgkrRMZzzRlx4MVGiJZLaHlL+ksyr1wykQGVk8gPB3gUc=';
+const K_LIC = 'painel:licenca';
+const LIC = { k: null, ok: false };
+function b32(bytes) {
+  let bits = 0, v = 0, out = '';
+  for (const b of bytes) { v = (v << 8) | b; bits += 8; while (bits >= 5) { bits -= 5; out += B32[(v >> bits) & 31]; } v &= (1 << bits) - 1; }
+  return bits ? out + B32[(v << (5 - bits)) & 31] : out;
+}
+function deB32(txt) {
+  let bits = 0, v = 0; const out = [];
+  for (const c of String(txt).toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1')) {
+    const i = B32.indexOf(c); if (i < 0) return null;
+    v = (v << 5) | i; bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((v >> bits) & 255); }
+    v &= (1 << bits) - 1;
+  }
+  return new Uint8Array(out);
+}
+const novoPid = () => b32(crypto.getRandomValues(new Uint8Array(5)));
+const fmtPid = p => (p ? `${p.slice(0, 4)}-${p.slice(4)}` : '');
+const chaveLic = () => `${S.pid || ''}|${S.licenca || ''}`;
+const liberado = () => LIC.k === chaveLic() && LIC.ok;
+const travado = () => pronto && !S.boasVindas && !S.exemplo && !liberado();
+let pubLic = null;
+async function codigoVale(pid, codigo) {
+  const sig = deB32(codigo || '');
+  if (!pid || !sig || sig.length !== 64) return false;
+  try {
+    pubLic ||= crypto.subtle.importKey('raw', Uint8Array.from(atob(LIC_PUB), c => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await pubLic, sig, new TextEncoder().encode(`chave|1|${pid}|sempre`));
+  } catch (e) { pubLic = null; return false; }
+}
+function licAparelho() {
+  try { const o = JSON.parse(localStorage.getItem(K_LIC)); return o && typeof o.pid === 'string' && o.pid ? o : null; } catch (e) { return null; }
+}
+// número (e liberação) de um painel novo: o do painel atual se já está liberado, senão o do aparelho
+function idNovoPainel() {
+  if (S.pid && liberado()) return { pid: S.pid, licenca: S.licenca };
+  let a = licAparelho();
+  if (!a) { a = { pid: novoPid(), codigo: '' }; lsGravar(K_LIC, JSON.stringify(a)); }
+  return { pid: a.pid, licenca: a.codigo || '' };
+}
+function novoPainel() { return Object.assign(vazio(), idNovoPainel()); }
+async function conferirLicenca() {
+  if (!S.boasVindas && !S.exemplo && !S.pid) { Object.assign(S, idNovoPainel()); salvar(); }
+  const k = chaveLic();
+  if (LIC.k === k) return LIC.ok;
+  const ok = await codigoVale(S.pid, S.licenca);
+  if (k === chaveLic()) {
+    LIC.k = k; LIC.ok = ok;
+    if (ok) lsGravar(K_LIC, JSON.stringify({ pid: S.pid, codigo: S.licenca }));
+  }
+  return ok;
+}
+function extrairCodigo(txt) {
+  const t = String(txt || '');
+  const m = /liberar=([0-9A-Za-z]+)/.exec(t) || /[0-9A-Za-z]{90,}/.exec(t);
+  return m ? (m[1] || m[0]).toUpperCase() : '';
+}
+async function liberarCom(txt, doLink = false) {
+  const cod = extrairCodigo(txt), proprio = !S.boasVindas && !S.exemplo;
+  const erro = msg => {
+    const p = $('#trava-erro');
+    if (p && travado()) { p.textContent = msg; p.hidden = false; const ta = $('#trava [name="codigo"]'); if (doLink && ta && cod) ta.value = cod; return false; }
+    folha('Código de liberação', `<p class="calmo">${esc(msg)}</p>${cod ? `<p class="codigo-grande">${esc(cod)}</p>` : ''}`, {
+      rodape: `<footer class="folha-pe">${cod ? `<button class="btn largo" type="button" data-a="lic-copiar" data-cod="${esc(cod)}">${ic('copiar')}Copiar o código</button>` : `<button class="btn largo" type="button" data-a="fechar">Entendi</button>`}</footer>`,
+    });
+    return false;
+  };
+  if (!cod) return erro('Não achei o código. Copie a mensagem inteira que você recebeu e cole aqui.');
+  if (proprio && liberado()) { toast('Este painel já está liberado.'); return true; }
+  const ok = msg => { LIC.k = null; salvar(); conferirLicenca().then(() => { render(); toast(msg); }); return true; };
+  if (proprio && await codigoVale(S.pid, cod)) { S.licenca = cod; return ok('Painel liberado. Bom trabalho!'); }
+  const a = licAparelho();
+  if (a && a.pid !== S.pid && await codigoVale(a.pid, cod)) {
+    lsGravar(K_LIC, JSON.stringify({ pid: a.pid, codigo: cod }));
+    if (proprio) { S.pid = a.pid; S.licenca = cod; return ok('Painel liberado. Bom trabalho!'); }
+    toast('Código guardado. Quando você começar o seu painel, ele já vem liberado.');
+    return true;
+  }
+  if (proprio) return erro(`Esse código não é deste painel. O número deste painel é ${fmtPid(S.pid)}. Confira se mandou o número certo no comprovante.`);
+  return erro('Este código é de um painel que não está aberto aqui. Abra o painel pelo ícone na tela inicial (ou no aparelho onde você fez o pagamento) e cole o código lá.');
+}
+function lerLiberacao() {
+  const m = /^#liberar=([0-9A-Za-z]+)/.exec(location.hash);
+  if (!m) return false;
+  history.replaceState(null, '', location.pathname + location.search + (S.boasVindas ? '' : '#' + ui.aba));
+  liberarCom(m[1], true);
+  return true;
+}
+function viewTrava() {
+  const msg = `Olá! Fiz o Pix do Chave. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`;
+  return `<div class="trava-caixa">
+    <svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>
+    <h2 id="trava-t" tabindex="-1">Libere o seu painel</h2>
+    <p class="calmo">${PIX.valor ? `Pagamento único de <b>${esc(PIX.valor)}</b>, por Pix.` : 'Pagamento único, por Pix.'} Assim que o pagamento for confirmado, o painel é todo seu.</p>
+    <img class="trava-qr" src="pix.svg" width="220" height="220" alt="QR Code do Pix">
+    <button class="btn largo" type="button" data-a="lic-pix">${ic('copiar')}Copiar o Pix copia e cola</button>
+    <p class="trava-chave">Ou pague com a chave aleatória<br><span>${esc(PIX.chave)}</span><br><button class="btn-mini" type="button" data-a="lic-chave">${ic('copiar')}Copiar a chave</button></p>
+    <div class="trava-num"><span>Número do seu painel</span><b>${fmtPid(S.pid)}</b></div>
+    <a class="btn btn-sec largo" href="https://wa.me/${PIX.whats}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${ic('balao')}Já paguei: mandar o comprovante</a>
+    <form class="trava-form" data-form="liberar" novalidate>
+      <label class="campo"><span>Recebeu o código de liberação?</span><textarea name="codigo" rows="3" class="codigo-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cole aqui o código ou a mensagem inteira"></textarea></label>
+      <p class="dica erro" id="trava-erro" role="alert" hidden></p>
+      <button class="btn largo" type="submit">${ic('cadeado')}Liberar o painel</button>
+    </form>
+    <div class="trava-pe"><button class="btn-mini" type="button" data-a="carregar-exemplo">Voltar ao exemplo</button><button class="btn-mini" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button></div>
+  </div>`;
+}
+function mostrarTrava(on) {
+  let el = $('#trava');
+  for (const x of $$('.app > *')) x.inert = on;
+  document.body.classList.toggle('travado', on);
+  if (!on) { el?.remove(); return; }
+  if (el && el.dataset.pid === S.pid) return; // já está na tela: não apaga o que a pessoa está colando
+  const novo = !el;
+  if (novo) {
+    el = document.createElement('div');
+    el.id = 'trava'; el.className = 'trava';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'trava-t');
+    document.body.appendChild(el);
+  }
+  el.dataset.pid = S.pid || '';
+  el.innerHTML = viewTrava();
+  if (novo && !dlg.open) $('#trava-t').focus();
+}
+
 function render() {
   $$('[data-a="ir"][data-nav]').forEach(a => a.setAttribute('aria-current', a.dataset.aba === ui.aba ? 'page' : 'false'));
   const inicial = S.perfil.nome.trim().charAt(0).toUpperCase();
@@ -1320,12 +1459,14 @@ function render() {
   if (!pronto) return;
   aplicarTema();
   const fab = $('#fab');
-  if (S.boasVindas) { $('#v').innerHTML = avisoArmazenamento() + viewBoasVindas(); fab.hidden = true; return; }
+  if (S.boasVindas) { mostrarTrava(false); $('#v').innerHTML = avisoArmazenamento() + viewBoasVindas(); fab.hidden = true; return; }
+  if (!S.exemplo && LIC.k !== chaveLic()) { conferirLicenca().then(() => render()); return; } // confere em milissegundos e volta
   $('#v').innerHTML = avisoArmazenamento() + (S.exemplo ? bannerExemplo() : '') + VIEWS[ui.aba]();
   const f = FAB[ui.aba];
   fab.hidden = !f || !S.imoveis.length;
   if (f) { fab.setAttribute('aria-label', f[0]); $('#fab-txt').textContent = f[0]; fab.dataset.acao = f[1]; }
   if (ui.aba === 'calendario') ajustarCalendario();
+  mostrarTrava(travado());
 }
 function irPara(aba, extra = {}) {
   if (!ABAS.includes(aba)) aba = 'inicio';
@@ -2158,6 +2299,9 @@ const ACOES = {
   },
 
   backup: () => { baixar(`painel-backup-${hoje()}.json`, JSON.stringify(S, null, 1), 'application/json'); toast('Backup baixado. Guarde o arquivo num lugar seguro.'); },
+  'lic-pix': () => copiar(PIX.copiaECola, 'Pix copiado. Cole no app do seu banco, em Pix copia e cola.'),
+  'lic-chave': () => copiar(PIX.chave, 'Chave Pix copiada'),
+  'lic-copiar': b => copiar(b.dataset.cod, 'Código copiado'),
   'carregar-exemplo': () => {
     const carregar = () => { const { nome, tema } = S.perfil; mudar(() => { S = exemplo(); S.perfil.nome = nome; S.perfil.tema = tema; }, 'Exemplo carregado'); irPara('inicio'); };
     if (S.imoveis.length && !S.exemplo) confirmar('Trocar tudo pelo exemplo?', 'O exemplo entra no lugar do que você anotou. Baixe um backup antes, se quiser guardar.', 'Trocar pelo exemplo', carregar);
@@ -2165,7 +2309,7 @@ const ACOES = {
   },
   'comecar-zero': () => confirmar('Apagar tudo e começar do zero?', S.exemplo ? 'O exemplo some e o painel fica vazio, pronto para o seu imóvel.' : nuvem ? 'Imóveis, reservas, tarefas e despesas somem deste aparelho, da nuvem e dos outros aparelhos ligados à conta. Baixe um backup antes, se quiser guardar.' : 'Imóveis, reservas, tarefas e despesas somem deste aparelho. Baixe um backup antes, se quiser guardar.', 'Apagar tudo', () => {
     const { nome, tema } = S.perfil;
-    mudar(() => { S = vazio(); S.perfil.nome = nome; S.perfil.tema = tema; }, 'Painel zerado');
+    mudar(() => { const s = novoPainel(); s.perfil.nome = nome; s.perfil.tema = tema; S = s; }, 'Painel zerado');
     irPara('inicio');
   }),
 
@@ -2189,10 +2333,16 @@ document.addEventListener('submit', e => {
   if (e.target.id === 'bv-form') {
     e.preventDefault();
     const nome = String(new FormData(e.target).get('nome') || '').trim(), modo = e.submitter?.value || 'zero', tema = S.perfil.tema;
-    S = modo === 'exemplo' ? exemplo() : vazio();
+    S = modo === 'exemplo' ? exemplo() : novoPainel();
     S.boasVindas = false; S.perfil.nome = nome; S.perfil.tema = tema;
     irPara('inicio');
-    salvar().then(() => { if (!falhouSalvar && !armaz.privado) toast(modo === 'exemplo' ? 'Exemplo carregado. Para apagar, toque em Começar do zero.' : 'Tudo pronto. Comece cadastrando o seu imóvel.'); });
+    salvar().then(() => (modo === 'exemplo' ? null : conferirLicenca())).then(() => { if (!falhouSalvar && !armaz.privado && !travado()) toast(modo === 'exemplo' ? 'Exemplo carregado. Para apagar, toque em Começar do zero.' : 'Tudo pronto. Comece cadastrando o seu imóvel.'); });
+    return;
+  }
+  if (e.target.dataset.form === 'liberar') {
+    e.preventDefault();
+    const b = e.target.querySelector('[type=submit]'); b.disabled = true;
+    liberarCom(new FormData(e.target).get('codigo')).finally(() => { b.disabled = false; });
     return;
   }
   const f = e.target.closest('[data-form="tarefa-rapida"]');
@@ -2231,9 +2381,9 @@ document.addEventListener('scroll', e => { if (e.target.id === 'cal-rolo') ui.ca
 let ajusteTimer;
 window.addEventListener('resize', () => { clearTimeout(ajusteTimer); ajusteTimer = setTimeout(() => { if (ui.aba === 'calendario' && pronto && !S.boasVindas) ajustarCalendario(); }, 120); });
 window.addEventListener('afterprint', () => { $('#impressao').innerHTML = ''; });
-window.addEventListener('hashchange', () => { if (lerConvite()) return; if (!S.boasVindas) irPara(location.hash.slice(1)); });
+window.addEventListener('hashchange', () => { if (lerConvite() || lerLiberacao()) return; if (!S.boasVindas) irPara(location.hash.slice(1)); });
 document.addEventListener('keydown', e => {
-  if (S.boasVindas || dlg.open || e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (S.boasVindas || dlg.open || travado() || e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'n' && S.imoveis.length) { e.preventDefault(); formReserva(''); }
   const k = { 1: 'inicio', 2: 'calendario', 3: 'reservas', 4: 'tarefas', 5: 'financeiro' }[e.key]; if (k) irPara(k);
 });
@@ -2250,8 +2400,10 @@ if (document.fonts?.ready) document.fonts.ready.then(() => { if (ui.aba === 'cal
   await Promise.all([conferirArmazenamento(), carregarNuvem()]);
   pronto = true;
   if (!S.boasVindas) await salvar(); // regrava nas duas cópias (e testa se o navegador deixa)
+  await conferirLicenca();
   render();
   lerConvite();
+  lerLiberacao();
   iniciarNuvem();
 })();
 })();

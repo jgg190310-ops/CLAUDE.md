@@ -520,6 +520,31 @@ button.caixa::after { content: ''; position: absolute; inset: -9px; }
 .bv-nota { display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--ink-2); }
 .bv-nota .ic { width: 16px; height: 16px; }
 
+/* liberação por Pix: por cima do painel, no centro */
+body.travado { overflow: hidden; }
+.trava {
+  position: fixed; inset: 0; z-index: 70; display: flex; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(16px, env(safe-area-inset-top, 0px)) var(--gut-r) max(16px, env(safe-area-inset-bottom, 0px)) var(--gut-l);
+  background: rgba(12, 11, 8, .5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.trava-caixa {
+  width: min(100%, 400px); margin: auto; display: flex; flex-direction: column; gap: 12px;
+  padding: 24px 20px 18px; border-radius: var(--r); background: var(--surface); color: var(--ink);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .28);
+}
+.trava-caixa .bv-marca { width: 44px; height: 44px; }
+.trava h2 { font: 400 1.85rem/1.08 var(--f-display); letter-spacing: -.015em; outline: none; }
+.trava-qr { display: block; width: min(220px, 64vw); height: auto; margin: 2px auto; padding: 6px; border-radius: 14px; border: 1px solid var(--line-2); background: #FFFFFF; }
+.trava-chave { font-size: .8rem; color: var(--ink-2); text-align: center; line-height: 1.6; }
+.trava-chave span { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; }
+.trava-chave .btn-mini { margin-top: 6px; }
+.trava-num { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.trava-num span { font-size: .84rem; color: var(--ink-2); }
+.trava-num b { font: 600 1.15rem ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .08em; white-space: nowrap; }
+.trava-form { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.trava-form .dica { margin-top: 0; }
+.trava-pe { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
 /* ---------- folha (diálogo) ---------- */
 .folha-dlg {
   border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 540px;
