@@ -1006,7 +1006,7 @@ function bannerExemplo() {
   return `<div class="exemplo-faixa"><p><b>Você está vendo um exemplo.</b> ${areaV() ? 'Cinco casas e três leilões inventados' : 'Duas casas inventadas'}, para mostrar como o painel fica com dados.</p><button class="btn-mini" type="button" data-a="comecar-zero">Começar do zero</button></div>`;
 }
 function primeiroPasso() {
-  return `<section class="passo"><span class="passo-ic">${ic('casa')}</span><h2>Comece cadastrando o seu imóvel</h2><p>Com o imóvel cadastrado, você anota as reservas e o painel monta o calendário, os alertas e o financeiro sozinho.</p><button class="btn" type="button" data-a="novo-imovel">${ic('mais')}Cadastrar imóvel</button></section>`;
+  return `<section class="passo"><span class="passo-ic">${ic('casa')}</span><h2>Comece cadastrando o seu imóvel</h2><p>É o primeiro passo. Logo depois, você liga o Airbnb e o Booking, as reservas entram sozinhas e o painel monta o calendário, os alertas e o financeiro.</p><button class="btn" type="button" data-a="novo-imovel">${ic('mais')}Cadastrar imóvel</button></section>`;
 }
 function itemReserva(r, comImovel = true) {
   const d = parse(r.entrada);
@@ -2056,7 +2056,8 @@ function conviteCalendarios() {
     <div class="botoes"><button class="btn" type="button" data-a="ver-calendarios" data-id="${im.id}">${ic('link')}Ligar agora</button><button class="btn btn-sec" type="button" data-a="sem-plataformas">Não uso essas plataformas</button></div></section>`;
 }
 function estadoCalendarios() {
-  if (S.exemplo || !S.imoveis.length) return '';
+  if (!S.imoveis.length) return '';
+  if (S.exemplo) return `<p class="cal-estado"><span>${ic('link')}No seu painel, as reservas do Airbnb e do Booking entram sozinhas aqui.</span><button class="btn-mini" type="button" data-a="ver-calendarios" data-id="${S.imoveis[0].id}">Ver como liga</button></p>`;
   const es = S.imoveis.map(estadoCal), ligados = es.filter(e => e.cs.length), ok = Math.max(0, ...es.map(e => e.ok)), erros = soma(es, e => e.comErro);
   const alvo = (semCalendario()[0] || S.imoveis[0]).id;
   if (!ligados.length) return `<p class="cal-estado"><span>${ic('link')}Airbnb e Booking ainda não estão ligados à agenda.</span><button class="btn-mini" type="button" data-a="ver-calendarios" data-id="${alvo}">Ligar</button></p>`;
@@ -2132,7 +2133,7 @@ function verCalendarios(id) {
     : S.exemplo ? '<p class="calmo">No exemplo não dá para criar o link. Comece com o seu imóvel.</p>'
     : `<div class="botoes"><button class="btn btn-sec" type="button" data-a="agenda-criar" data-id="${im.id}">${ic('link')}Criar o link do painel</button></div>${nuvem ? '' : '<p class="dica">Um toque só: o painel liga a nuvem sozinho, com os dados cifrados, para o link ficar no ar.</p>'}`;
   folha(`${esc(im.nome)}: Airbnb e Booking`, `
-    <p class="calmo">Você faz isso uma vez. Depois, as reservas entram sozinhas na agenda.</p>
+    <p class="calmo">${S.exemplo ? 'Este é o exemplo, então aqui é só para ver como funciona. No seu painel, você faz isso uma vez e as reservas entram sozinhas na agenda.' : 'Você faz isso uma vez. Depois, as reservas entram sozinhas na agenda.'}</p>
     <h3 class="folha-sub"><span class="num">1</span>Trazer as reservas para o painel</h3>
     ${itens}
     ${cs.length && !S.exemplo ? `<div class="botoes"><button class="btn-mini" type="button" data-a="cal-buscar" ${buscandoCal ? 'disabled' : ''}>${ic('atualizar')}${buscandoCal ? 'Buscando…' : 'Buscar agora'}</button></div>` : ''}
@@ -2143,6 +2144,7 @@ function verCalendarios(id) {
     <p class="calmo">Com o link do painel colado nas plataformas, uma reserva direta, ou de outra plataforma, fecha as datas lá também. Ninguém reserva o mesmo dia duas vezes.</p>
     ${exportar}`,
   { attrs: 'data-form="calendarios"', refazer: () => verCalendarios(id), rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Pronto</button></footer>`, enviar: fd => {
+    if (S.exemplo) { erro('No exemplo, o painel não busca calendários. Toque em "Começar do zero", cadastre o seu imóvel e cole o link aqui.'); return false; }
     const bruto = String(fd.get('url') || '').trim();
     if (!bruto) { erro('Cole o link do calendário.'); return false; }
     const u = urlCalendario(bruto);
