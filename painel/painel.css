@@ -873,3 +873,22 @@ body:not(.area-v) .nav-v, body.area-v .nav-t { display: none; }
 .carta p { white-space: pre-wrap; font-size: 1rem; line-height: 1.6; }
 #v-calc-res { display: flex; flex-direction: column; gap: 14px; }
 @media (min-width: 920px) { #v-calc-res { gap: 18px; } }
+
+/* ---------- Airbnb e Booking na agenda ---------- */
+.passo-cal { padding: 20px 20px 16px; gap: 8px; }
+.passo-cal .passo-ic { width: 40px; height: 40px; border-radius: 12px; }
+.passo-cal h2 { font-size: 1.4rem; }
+.passo-cal .botoes { width: 100%; padding-bottom: 0; }
+.cal-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: .84rem; color: var(--ink-2); }
+.cal-estado span { flex: 1 1 200px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cal-estado .ic { width: 16px; height: 16px; }
+.cal-estado.erro span { color: var(--neg); }
+@media (min-width: 920px) { .cal-estado { padding: 12px 22px 14px; } }
+.folha-sub .num { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--ink); color: var(--on-ink); font-size: .76rem; font-weight: 600; vertical-align: 1px; }
+.cal-falta .item-t { color: var(--ink-2); font-weight: 400; }
+.cal-falta .ponto { opacity: .45; }
+.como { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; margin-top: -8px; }
+.como summary { cursor: pointer; padding: 10px 0; font-size: .86rem; font-weight: 500; color: var(--ink-2); }
+.como ol { margin: 0; padding: 0 0 6px 20px; display: flex; flex-direction: column; gap: 6px; font-size: .88rem; color: var(--ink-2); }
+.como ol b { color: var(--ink); font-weight: 600; }
+.como .dica { margin: 4px 0 10px; }

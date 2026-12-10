@@ -646,7 +646,9 @@ async function publicarAgendas() {
 }
 const linkAgenda = (im, sem) => `${servidor()}/agenda/${im.agenda}.ics${sem ? `?sem=${sem}` : ''}`;
 
-/* --- calendários do Airbnb e do Booking, buscados sozinhos a cada 30 minutos --- */
+/* --- calendários do Airbnb e do Booking, buscados sozinhos a cada 30 minutos ---
+   Vale com a nuvem ligada ou desligada. A nuvem só é precisa para o caminho de
+   volta: o link do painel que as plataformas leem para fechar as datas. */
 const HOSTS_ICS = ['airbnb.com', 'airbnb.com.br', 'airbnb.pt', 'booking.com', 'vrbo.com', 'homeaway.com', 'expedia.com', 'hotels.com', 'tripadvisor.com', 'google.com', 'googleusercontent.com', 'icloud.com', 'outlook.com', 'live.com', 'office365.com', 'hostfully.com', 'temporadalivre.com', 'decolar.com', 'hospedin.com', 'stays.net'];
 function urlCalendario(txt) {
   let s = String(txt || '').trim().replace(/^webcals?:\/\//i, 'https://');
@@ -671,7 +673,7 @@ let buscandoCal = null;
 function atualizarCalendarios({ forcar = false, so = '', avisar = false } = {}) {
   if (buscandoCal) return buscandoCal;
   buscandoCal = (async () => {
-    if (!nuvem || S.exemplo || !pronto || S.boasVindas) return null;
+    if (S.exemplo || !pronto || S.boasVindas || travado()) return null; // o servidor só repassa o calendário: não precisa de conta
     const st = lerCalStatus(), agora = Date.now(), fila = [];
     for (const im of S.imoveis) for (const c of im.calendarios || []) {
       if (so && c.id !== so) continue;
@@ -693,7 +695,7 @@ function atualizarCalendarios({ forcar = false, so = '', avisar = false } = {}) 
   return buscandoCal.then(lidos => { buscandoCal = null; if (lidos) aplicarCalendarios(lidos, avisar); else refazerCal(); return lidos; }, e => { buscandoCal = null; refazerCal(); throw e; });
 }
 const folhaDeCal = () => dlg.open && !!$('#folha-form[data-form="calendarios"]', dlg);
-const refazerCal = () => { if (folhaDeCal()) refazerFolha(); else if (ui.aba === 'ajustes' && !dlg.open && !S.boasVindas) render(); };
+const refazerCal = () => { if (folhaDeCal()) refazerFolha(); else if (['ajustes', 'calendario', 'inicio'].includes(ui.aba) && !dlg.open && !S.boasVindas) render(); };
 let calPendente = null;
 function aplicarCalendarios(lidos, avisar = false) {
   // com outra folha aberta (uma reserva sendo editada, por exemplo), espera ela fechar
@@ -1137,6 +1139,7 @@ function viewInicio() {
   const proximas = S.reservas.filter(r => ativa(r) && r.entrada > t).sort((a, b) => a.entrada.localeCompare(b.entrada)).slice(0, 5);
   return cab
     + blocoResumo()
+    + conviteCalendarios()
     + painel + blocoAlertas(alertas())
     + `<div class="duas">${bloco('Próximos 7 dias', agendaHtml, linkAcao('Calendário', 'ir', 'data-aba="calendario"'))}
       ${bloco('Próximas reservas', proximas.length ? `<ul class="lista">${proximas.map(r => itemReserva(r)).join('')}</ul>` : vazioBox('Nenhuma reserva chegando', 'Anote a próxima reserva para ela entrar no calendário.', 'Nova reserva', 'nova-reserva'), linkAcao('Todas', 'ir', 'data-aba="reservas"'))}</div>`;
@@ -1174,6 +1177,7 @@ function viewCalendario() {
         <div class="cal-grade" style="--n:${n}"><div class="cal-canto"></div><div class="cal-dias" style="--n:${n}">${topo}</div>${linhas}</div>
       </div>
       <div class="cal-pe">${legenda}${fortes.length ? `<p class="cal-fortes">${ic('estrela')}Datas fortes: ${fortes.join(', ')}</p>` : ''}</div>
+      ${estadoCalendarios()}
     </section>`
     + bloco(`Reservas de ${MESES[Number(ym.slice(5)) - 1]}`, doMes.length ? `<ul class="lista">${doMes.map(r => itemReserva(r)).join('')}</ul>` : vazioBox('Mês livre', 'Nenhuma reserva neste mês. Toque num dia do calendário para anotar.', 'Nova reserva', 'nova-reserva'), `<span class="conta-n neutra">${doMes.length}</span>`);
 }
@@ -1629,7 +1633,10 @@ function formImovel(id) {
     const nome = String(fd.get('nome') || '').trim();
     if (!nome) { erro('Dê um nome ao imóvel.'); return false; }
     const dados = { nome, cidade: String(fd.get('cidade') || '').trim(), endereco: String(fd.get('endereco') || '').trim(), capacidade: Math.max(0, parseInt(fd.get('capacidade'), 10) || 0), diaria: valorOu0(fd.get('diaria')), limpeza: valorOu0(fd.get('limpeza')), entradaHora: fd.get('entradaHora') || '15:00', saidaHora: fd.get('saidaHora') || '11:00', site: String(fd.get('site') || '').trim() };
-    mudar(() => { if (im) Object.assign(im, dados); else S.imoveis.push({ id: uid(), ...dados }); }, im ? 'Imóvel atualizado' : 'Imóvel cadastrado', !!im);
+    const novoId = uid();
+    mudar(() => { if (im) Object.assign(im, dados); else S.imoveis.push({ id: novoId, ...dados, calendarios: [] }); }, im ? 'Imóvel atualizado' : 'Imóvel cadastrado', !!im);
+    // no primeiro imóvel, o passo seguinte já abre: trazer o Airbnb e o Booking. Nos outros, o convite fica no Início e em Ajustes.
+    if (!im && S.imoveis.length === 1 && !S.exemplo && !S.perfil.semCal) setTimeout(() => { if (!dlg.open && imovelPor(novoId)) verCalendarios(novoId); }, 80);
   } });
 }
 
@@ -2012,7 +2019,7 @@ function previaICS(f) {
 /* ---------- nuvem: telas ---------- */
 function blocoNuvem() {
   if (!nuvem) {
-    return bloco('Nuvem e outros aparelhos', `<p class="calmo">Hoje tudo fica só neste aparelho. Ligue a nuvem para usar o painel no celular e no computador ao mesmo tempo, buscar sozinho o calendário do Airbnb e do Booking e receber o resumo do dia escrito pela IA.</p>
+    return bloco('Nuvem e outros aparelhos', `<p class="calmo">Hoje tudo fica só neste aparelho. Ligue a nuvem para usar o painel no celular e no computador ao mesmo tempo, ganhar o link que fecha as datas no Airbnb e no Booking e receber o resumo do dia escrito pela IA.</p>
       <p class="nota-ic">${ic('cadeado')}<span>Os dados vão cifrados com um código que só você tem. Nem quem cuida do servidor consegue ler.</span></p>
       <div class="botoes">${S.exemplo ? '' : `<button class="btn" type="button" data-a="criar-conta">${ic('nuvem')}Ligar a nuvem</button>`}<button class="btn btn-sec" type="button" data-a="entrar-conta">${ic('chave')}Já tenho um código</button></div>
       ${S.exemplo ? '<p class="dica">Para ligar a nuvem com os seus dados, toque antes em Começar do zero.</p>' : ''}`);
@@ -2024,17 +2031,38 @@ function blocoNuvem() {
     <div class="botoes"><button class="btn btn-sec" type="button" data-a="ver-codigo">${ic('chave')}Ver o código</button><button class="btn btn-sec" type="button" data-a="sincronizar">${ic('atualizar')}Sincronizar agora</button></div>
     <ul class="lista"><li><button class="item" type="button" data-a="ia-config"><span class="item-ic">${ic('brilho')}</span><span class="item-txt"><span class="item-t">Resumo do dia com IA</span><span class="item-s">${esc(ia)}</span></span>${ic('dir', 'seta')}</button></li></ul>`);
 }
+/* como está a ligação de um imóvel com as plataformas */
+function estadoCal(im) {
+  const st = lerCalStatus(), cs = im.calendarios || [], xs = cs.map(c => st[c.id] || {});
+  return { cs, ok: Math.max(0, ...xs.map(x => x.ok || 0)), comErro: xs.filter(x => x.erro).length, canais: [...new Set(cs.map(c => (CANAIS[c.canal] || CANAIS.outro).nome))] };
+}
+const semCalendario = () => S.imoveis.filter(im => !(im.calendarios || []).length);
 function blocoCalendarios() {
-  const st = lerCalStatus();
   const linhas = S.imoveis.map(im => {
-    const cs = im.calendarios || [], xs = cs.map(c => st[c.id] || {});
-    const ok = Math.max(0, ...xs.map(x => x.ok || 0)), comErro = xs.filter(x => x.erro).length;
-    const sub = !cs.length ? 'Nenhum calendário ligado' : [plural(cs.length, 'calendário ligado', 'calendários ligados'), comErro ? plural(comErro, 'com problema', 'com problema') : ok ? `atualizado ${quando(ok)}` : nuvem ? '' : 'ligue a nuvem para buscar'].filter(Boolean).join(' · ');
+    const e = estadoCal(im);
+    const sub = !e.cs.length ? 'Nenhum calendário ligado' : [lista(e.canais), e.comErro ? plural(e.comErro, 'com problema', 'com problema') : e.ok ? `atualizado ${quando(e.ok)}` : 'ainda não buscado', im.agenda && nuvem ? 'fecha as datas nas plataformas' : ''].filter(Boolean).join(' · ');
     return `<li><button class="item" type="button" data-a="ver-calendarios" data-id="${im.id}"><span class="item-ic">${ic('calendario')}</span><span class="item-txt"><span class="item-t">${esc(im.nome)}</span><span class="item-s">${sub}</span></span>${ic('dir', 'seta')}</button></li>`;
   }).join('');
-  return bloco('Calendário do Airbnb e do Booking', `<p class="calmo">${nuvem ? 'Cole uma vez o link do calendário de cada plataforma. O painel busca sozinho a cada 30 minutos e te dá um link para as plataformas fecharem as datas umas das outras.' : 'Com a nuvem ligada, o painel busca sozinho o calendário de cada plataforma. Sem ela, dá para trazer o arquivo .ics na mão.'}</p>
+  return bloco('Airbnb e Booking na agenda', `<p class="calmo">Cole uma vez o link do calendário de cada plataforma. O painel busca as reservas sozinho, sempre que você abre e a cada 30 minutos, e te dá um link para as plataformas fecharem as datas umas das outras.</p>
     ${linhas ? `<ul class="lista">${linhas}</ul>` : ''}
     <div class="botoes"><button class="btn-mini" type="button" data-a="importar-ics">${ic('subir')}Trazer um arquivo .ics</button></div>`);
+}
+/* o convite no Início e a linha de estado no Calendário */
+function conviteCalendarios() {
+  if (S.exemplo || !S.imoveis.length || S.perfil.semCal || !semCalendario().length) return '';
+  const im = semCalendario()[0], varios = S.imoveis.length > 1;
+  return `<section class="passo passo-cal"><span class="passo-ic">${ic('link')}</span><h2>Ligue o Airbnb e o Booking à agenda</h2>
+    <p>Você cola o link de cada plataforma uma vez${varios ? `, começando por ${esc(im.nome)}` : ''}. Depois disso, as reservas entram sozinhas, já com a cor de onde vieram.</p>
+    <div class="botoes"><button class="btn" type="button" data-a="ver-calendarios" data-id="${im.id}">${ic('link')}Ligar agora</button><button class="btn btn-sec" type="button" data-a="sem-plataformas">Não uso essas plataformas</button></div></section>`;
+}
+function estadoCalendarios() {
+  if (S.exemplo || !S.imoveis.length) return '';
+  const es = S.imoveis.map(estadoCal), ligados = es.filter(e => e.cs.length), ok = Math.max(0, ...es.map(e => e.ok)), erros = soma(es, e => e.comErro);
+  const alvo = (semCalendario()[0] || S.imoveis[0]).id;
+  if (!ligados.length) return `<p class="cal-estado"><span>${ic('link')}Airbnb e Booking ainda não estão ligados à agenda.</span><button class="btn-mini" type="button" data-a="ver-calendarios" data-id="${alvo}">Ligar</button></p>`;
+  const canais = lista([...new Set(ligados.flatMap(e => e.canais))]);
+  return `<p class="cal-estado ${erros ? 'erro' : ''}"><span>${ic(erros ? 'alerta' : 'atualizar')}${canais}: ${erros ? `${plural(erros, 'calendário', 'calendários')} com problema` : buscandoCal ? 'buscando…' : ok ? `atualizado ${quando(ok)}` : 'ainda não buscado'}${semCalendario().length ? ` · ${plural(semCalendario().length, 'imóvel sem ligação', 'imóveis sem ligação')}` : ''}</span>
+    <button class="btn-mini" type="button" data-a="cal-buscar" ${buscandoCal ? 'disabled' : ''}>Atualizar</button><button class="btn-mini" type="button" data-a="ver-calendarios" data-id="${alvo}">Ligações</button></p>`;
 }
 function verCodigo(novo = false) {
   if (!nuvem) return;
@@ -2081,28 +2109,38 @@ function formIA() {
   } });
 }
 const hostDe = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+const COMO_LIGAR = {
+  airbnb: ['No Airbnb, onde acho o link', ['Abra o <b>Calendário</b> e escolha o anúncio.', 'Toque em <b>Disponibilidade</b> e depois em <b>Conectar calendários</b> (ou Sincronizar calendários).', 'Em <b>Exportar calendário</b>, copie o link que termina em <b>.ics</b>.'], ['No mesmo lugar, toque em <b>Importar calendário</b>.', 'Cole o link do painel e dê um nome, por exemplo "Painel".']],
+  booking: ['No Booking, onde acho o link', ['No extranet, abra <b>Calendário</b> (ou Tarifas e disponibilidade).', 'Toque em <b>Sincronizar calendários</b> e em <b>Adicionar conexão de calendário</b>.', 'No passo de <b>exportar</b>, copie o link do calendário do Booking.'], ['Em <b>Sincronizar calendários</b>, toque em <b>Adicionar conexão de calendário</b>.', 'No passo de <b>importar</b>, cole o link do painel e dê um nome.']],
+};
+const comoLigar = (k, lado) => `<details class="como" data-k="como-${k}-${lado}"><summary>${lado === 0 ? COMO_LIGAR[k][0] : `No ${CANAIS[k].nome}, onde colo o link`}</summary><ol>${COMO_LIGAR[k][lado + 1].map(x => `<li>${x}</li>`).join('')}</ol><p class="dica">O nome dos botões muda de vez em quando. Procure por "calendário" e "sincronizar".</p></details>`;
 function verCalendarios(id) {
   const im = imovelPor(id); if (!im) return;
   const st = lerCalStatus(), cs = im.calendarios || [];
-  const itens = cs.length ? `<ul class="lista">${cs.map(c => {
+  const linha = c => {
     const x = st[c.id] || {}, nome = (CANAIS[c.canal] || CANAIS.outro).nome;
-    const est = x.erro ? `<span class="cal-erro">${ic('alerta')}${esc(x.erro)}</span>` : x.ok ? `${plural(x.n || 0, 'período', 'períodos')} · ${quando(x.ok)}` : nuvem ? 'Ainda não buscado' : 'Ligue a nuvem para buscar';
-    return `<li class="item cal-link"><span class="item-ic"><i class="ponto c-${esc(c.canal)}"></i></span><span class="item-txt"><span class="item-t">${nome}</span><span class="item-s corta">${esc(hostDe(c.url))}</span><span class="item-s">${est}</span></span><button class="ic-btn" type="button" data-a="cal-remover" data-id="${c.id}" data-imovel="${im.id}" aria-label="Tirar o calendário do ${nome}">${ic('lixo')}</button></li>`;
-  }).join('')}</ul>` : '<p class="calmo">Nenhum calendário ligado a este imóvel ainda.</p>';
+    const est = x.erro ? `<span class="cal-erro">${ic('alerta')}${esc(x.erro)}</span>` : x.ok ? `${plural(x.n || 0, 'período', 'períodos')} · atualizado ${quando(x.ok)}` : S.exemplo ? 'No exemplo, o painel não busca' : buscandoCal ? 'Buscando…' : 'Ainda não buscado';
+    return `<li class="item cal-link"><span class="item-ic"><i class="ponto c-${esc(c.canal)}"></i></span><span class="item-txt"><span class="item-t">${nome}: ligado</span><span class="item-s corta">${esc(hostDe(c.url))}</span><span class="item-s">${est}</span></span><button class="ic-btn" type="button" data-a="cal-remover" data-id="${c.id}" data-imovel="${im.id}" aria-label="Tirar o calendário do ${nome}">${ic('lixo')}</button></li>`;
+  };
+  const falta = ['airbnb', 'booking'].filter(k => !cs.some(c => c.canal === k));
+  const itens = `<ul class="lista">${cs.map(linha).join('')}${falta.map(k => `<li class="item cal-falta"><span class="item-ic"><i class="ponto c-${k}"></i></span><span class="item-txt"><span class="item-t">${CANAIS[k].nome}: ainda não ligado</span><span class="item-s">Cole o link abaixo.</span></span></li>`).join('')}</ul>`;
   const linkCopia = (rot, url) => `<div class="link-copia"><span class="rot">${rot}</span><code>${esc(url)}</code><button class="btn-mini" type="button" data-a="copiar-link" data-link="${esc(url)}">${ic('copiar')}Copiar</button></div>`;
-  const exportar = !nuvem ? '<p class="calmo">Ligue a nuvem em Ajustes para ganhar o link do painel.</p>'
-    : im.agenda ? `${linkCopia('Para colar no Airbnb', linkAgenda(im, 'airbnb'))}${linkCopia('Para colar no Booking', linkAgenda(im, 'booking'))}
-      <p class="dica">O link mostra só os dias ocupados, sem nomes nem valores. As plataformas leem de tempos em tempos (o Airbnb, a cada poucas horas): numa reserva de última hora, feche as datas lá também.</p>`
-    : `<div class="botoes"><button class="btn btn-sec" type="button" data-a="agenda-criar" data-id="${im.id}">${ic('link')}Criar o link do painel</button></div>`;
-  folha(`Calendários · ${esc(im.nome)}`, `
-    <h3 class="folha-sub">Trazer das plataformas</h3>
+  const exportar = im.agenda && nuvem ? `${linkCopia('Para colar no Airbnb', linkAgenda(im, 'airbnb'))}${linkCopia('Para colar no Booking', linkAgenda(im, 'booking'))}
+      ${comoLigar('airbnb', 1)}${comoLigar('booking', 1)}
+      <p class="dica">O link mostra só os dias ocupados, sem nomes nem valores, e o painel atualiza ele sozinho a cada mudança. As plataformas leem de tempos em tempos (o Airbnb, a cada poucas horas): numa reserva de última hora, feche as datas lá também.</p>
+      <p class="nota-ic">${ic('nuvem')}<span>Para o link funcionar, o painel guarda uma cópia cifrada na nuvem. Guarde o código da conta: é ele que abre o painel em outro aparelho. <button type="button" class="link" data-a="ver-codigo">Ver o código</button></span></p>`
+    : S.exemplo ? '<p class="calmo">No exemplo não dá para criar o link. Comece com o seu imóvel.</p>'
+    : `<div class="botoes"><button class="btn btn-sec" type="button" data-a="agenda-criar" data-id="${im.id}">${ic('link')}Criar o link do painel</button></div>${nuvem ? '' : '<p class="dica">Um toque só: o painel liga a nuvem sozinho, com os dados cifrados, para o link ficar no ar.</p>'}`;
+  folha(`${esc(im.nome)}: Airbnb e Booking`, `
+    <p class="calmo">Você faz isso uma vez. Depois, as reservas entram sozinhas na agenda.</p>
+    <h3 class="folha-sub"><span class="num">1</span>Trazer as reservas para o painel</h3>
     ${itens}
-    ${cs.length && nuvem ? `<div class="botoes"><button class="btn-mini" type="button" data-a="cal-buscar" ${buscandoCal ? 'disabled' : ''}>${ic('atualizar')}${buscandoCal ? 'Buscando…' : 'Buscar agora'}</button></div>` : ''}
-    <fieldset class="campo"><legend>Ligar um calendário</legend><div class="chips">${radios('canal', [['airbnb', '<i class="ponto c-airbnb"></i>Airbnb'], ['booking', '<i class="ponto c-booking"></i>Booking'], ['outro', '<i class="ponto c-outro"></i>Outro']], 'airbnb', 'chip')}</div></fieldset>
-    ${campo('Link do calendário (.ics)', `<input name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.airbnb.com.br/calendar/ical/…">`, 'No Airbnb: Calendário › Disponibilidade › Conectar calendários › Exportar calendário. No Booking: Calendário › Sincronizar calendários › Exportar. Copie o link e cole aqui.')}
+    ${cs.length && !S.exemplo ? `<div class="botoes"><button class="btn-mini" type="button" data-a="cal-buscar" ${buscandoCal ? 'disabled' : ''}>${ic('atualizar')}${buscandoCal ? 'Buscando…' : 'Buscar agora'}</button></div>` : ''}
+    ${campo('Link do calendário do Airbnb ou do Booking', `<input name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.airbnb.com.br/calendar/ical/…">`, 'Cole um link de cada vez. O painel reconhece sozinho de qual plataforma é.')}
+    ${comoLigar('airbnb', 0)}${comoLigar('booking', 0)}
     <div class="botoes"><button class="btn" type="submit">${ic('mais')}Ligar este calendário</button></div>
-    <h3 class="folha-sub">Levar para as plataformas</h3>
-    <p class="calmo">Cole o link do painel na opção de importar calendário de cada plataforma. Assim uma reserva direta, ou de outra plataforma, fecha as datas lá também.</p>
+    <h3 class="folha-sub"><span class="num">2</span>Fechar as datas no Airbnb e no Booking</h3>
+    <p class="calmo">Com o link do painel colado nas plataformas, uma reserva direta, ou de outra plataforma, fecha as datas lá também. Ninguém reserva o mesmo dia duas vezes.</p>
     ${exportar}`,
   { attrs: 'data-form="calendarios"', refazer: () => verCalendarios(id), rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Pronto</button></footer>`, enviar: fd => {
     const bruto = String(fd.get('url') || '').trim();
@@ -2111,10 +2149,10 @@ function verCalendarios(id) {
     if (u.erro) { erro(u.erro); return false; }
     const atual = imovelPor(id); if (!atual) return true;
     if ((atual.calendarios || []).some(c => c.url === u.url)) { erro('Esse calendário já está ligado.'); return false; }
-    const canal = u.canal || fd.get('canal') || 'outro', novo = { id: uid(), canal, url: u.url };
-    mudar(() => { const x = imovelPor(id); x.calendarios = [...(x.calendarios || []), novo]; }, `Calendário do ${(CANAIS[canal] || CANAIS.outro).nome} ligado`, false);
+    const canal = u.canal || 'outro', novo = { id: uid(), canal, url: u.url };
+    mudar(() => { const x = imovelPor(id); x.calendarios = [...(x.calendarios || []), novo]; }, `Calendário do ${(CANAIS[canal] || CANAIS.outro).nome} ligado. Buscando as reservas…`, false);
     refazerFolha();
-    if (nuvem) atualizarCalendarios({ so: novo.id, avisar: true }).catch(() => {});
+    atualizarCalendarios({ so: novo.id, avisar: true }).catch(() => {});
     return false;
   } });
 }
@@ -2131,17 +2169,18 @@ function iniciarNuvem() {
     if (sinc.pendente && nuvem) { sinc.pendente = false; agendarSinc(300); }
   });
   setInterval(() => {
-    if (document.visibilityState !== 'visible' || !nuvem || !pronto) return;
-    if (!sinc.rodando && Date.now() - (nuvem.ultimo || 0) > 50 * 1000) sincronizar();
+    if (document.visibilityState !== 'visible' || !pronto) return;
+    if (nuvem && !sinc.rodando && Date.now() - (nuvem.ultimo || 0) > 50 * 1000) sincronizar();
     atualizarCalendarios().catch(() => {});
-    pedirResumoIA();
+    if (nuvem) pedirResumoIA();
   }, 60 * 1000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !nuvem || !pronto) return;
+    if (document.visibilityState !== 'visible' || !pronto) return;
+    if (!nuvem) { atualizarCalendarios().catch(() => {}); return; }
     sincronizar().then(() => { atualizarCalendarios().catch(() => {}); pedirResumoIA(); });
   });
-  window.addEventListener('online', () => { if (nuvem && pronto) sincronizar(); });
-  if (!nuvem) return;
+  window.addEventListener('online', () => { if (!pronto) return; if (nuvem) sincronizar(); else atualizarCalendarios().catch(() => {}); });
+  if (!nuvem) { atualizarCalendarios().catch(() => {}); return; }
   Promise.all([conferirServidor(), sincronizar()]).then(() => {
     render();
     atualizarCalendarios().catch(() => {});
@@ -2333,12 +2372,20 @@ const ACOES = {
     mudar(() => { im.calendarios = im.calendarios.filter(x => x.id !== c.id); }, 'Calendário tirado. As reservas que vieram dele continuam.');
     refazerFolha();
   },
-  'cal-buscar': () => { atualizarCalendarios({ forcar: true, avisar: true }).catch(() => {}); refazerFolha(); },
-  'agenda-criar': b => {
-    const im = imovelPor(idDe(b)); if (!im || !nuvem) return;
-    mudar(() => { im.agenda = novoToken(); }, 'Link do painel criado', false);
-    refazerFolha(); sincronizar();
+  'cal-buscar': () => { atualizarCalendarios({ forcar: true, avisar: true }).catch(() => {}); if (dlg.open) refazerFolha(); else render(); },
+  'agenda-criar': async b => {
+    const id = idDe(b); if (!imovelPor(id) || b.disabled || S.exemplo) return;
+    b.disabled = true;
+    try {
+      const ligou = !nuvem;
+      if (ligou) await criarConta(); // o link precisa de um lugar na nuvem para ficar no ar
+      mudar(() => { imovelPor(id).agenda = novoToken(); }, ligou ? 'Link criado. A nuvem foi ligada para ele funcionar.' : 'Link do painel criado', false);
+      refazerFolha();
+      await sincronizar();
+      if (ligou) conferirServidor().then(() => { if (!dlg.open) render(); });
+    } catch (e) { toast(e.message); b.disabled = false; }
   },
+  'sem-plataformas': () => mudar(() => { S.perfil.semCal = true; }, 'Combinado. Para ligar depois, vá em Ajustes.'),
   'copiar-link': b => copiar(b.dataset.link, 'Link copiado'),
 
   'criar-conta': async b => {
