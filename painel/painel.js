@@ -276,7 +276,7 @@ function exemplo() {
     { id: uid(), imovel: A.id, nome: 'Alta temporada (verão)', inicio: `${anoVerao}-01-03`, fim: `${anoVerao}-01-31`, diaria: 680 },
   ];
   s.hospedes[norm('Família Andrade')] = { nota: 'Sempre vem em julho. Gosta de check-in mais cedo.' };
-  if (CV) CV.exemplo(s);
+  if (vendasNoAparelho()) CV.exemplo(s);
   return s;
 }
 
@@ -973,10 +973,16 @@ function preencher(texto, r) {
 const ui = { aba: 'inicio', mes: mesDe(hoje()), finMes: mesDe(hoje()), resSeg: 'proximas', tarTipo: '', busca: '', calScroll: null, vCasa: null, vSub: 'resumo', vFiltro: '', vLote: null, vLeilao: 'lista', vCalc: null };
 const ABAS = ['inicio', 'calendario', 'reservas', 'tarefas', 'financeiro', 'ajustes'];
 /* Duas áreas no mesmo painel: temporada (as abas de sempre) e compra e venda (abas que começam com "v-"). */
-const K_AREA = 'painel:area';
-const areaV = () => !!CV && (ui.aba.startsWith('v-') || (ui.aba === 'ajustes' && ui.areaAjustes === 'v'));
+const K_AREA = 'painel:area', K_VENDAS = 'painel:vendas';
+/* A área de compra e venda fica escondida de quem usa o painel de temporada. Ela só
+   aparece para quem chegou pelo link com #vendas (o aparelho lembra) ou para quem
+   já tem casas ou leilões guardados (por exemplo, o segundo aparelho da mesma conta). */
+const vendasNoAparelho = () => !!CV && (!!ui.vendas || lsLer(K_VENDAS) === '1');
+const vendasLigada = () => vendasNoAparelho() || (!!CV && !S.exemplo && (S.casas.length > 0 || S.leiloes.length > 0));
+const ligarVendas = () => { if (!CV) return; ui.vendas = true; lsGravar(K_VENDAS, '1'); };
+const areaV = () => vendasLigada() && (ui.aba.startsWith('v-') || (ui.aba === 'ajustes' && ui.areaAjustes === 'v'));
 const inicioDaArea = () => (areaV() ? 'v-inicio' : 'inicio');
-const abaDoEndereco = () => { const h = location.hash.slice(1); return h === 'vendas' ? 'v-inicio' : h; };
+const abaDoEndereco = () => { const h = location.hash.slice(1); if (h !== 'vendas') return h; ligarVendas(); return 'v-inicio'; };
 
 const limita = p => Math.min(1, Math.max(0, p || 0));
 const medidor = (p, rotulo) => `<div class="medidor" role="meter" aria-label="${esc(rotulo)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(limita(p) * 100)}"><span style="width:${(limita(p) * 100).toFixed(1)}%"></span></div>`;
@@ -1515,7 +1521,7 @@ function render() {
   $$('[data-a="ir"][data-nav]').forEach(a => a.setAttribute('aria-current', a.dataset.aba === ui.aba ? 'page' : 'false'));
   $$('[data-a="area"]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.area === 'v') === v)));
   document.body.classList.toggle('area-v', v);
-  document.body.classList.toggle('sem-vendas', !CV);
+  document.body.classList.toggle('sem-vendas', !vendasLigada());
   $$('.marca[data-a="ir"]').forEach(a => { a.dataset.aba = v ? 'v-inicio' : 'inicio'; a.setAttribute('href', v ? '#v-inicio' : '#inicio'); });
   const inicial = S.perfil.nome.trim().charAt(0).toUpperCase();
   $('#avatar').innerHTML = inicial ? `<span>${esc(inicial)}</span>` : ic('ajustes');
@@ -1533,8 +1539,8 @@ function render() {
   mostrarTrava(travado());
 }
 function irPara(aba, extra = {}) {
-  if (aba === 'vendas') aba = 'v-inicio';
-  if (!ABAS.includes(aba)) aba = 'inicio';
+  if (aba === 'vendas') { ligarVendas(); aba = 'v-inicio'; }
+  if (!ABAS.includes(aba) || (aba.startsWith('v-') && !vendasLigada())) aba = 'inicio';
   const mudou = ui.aba !== aba;
   if (aba === 'ajustes') ui.areaAjustes = extra.areaAjustes || (ui.aba === 'ajustes' ? ui.areaAjustes : areaV() ? 'v' : '');
   ui.aba = aba;
@@ -2233,7 +2239,7 @@ function excluirCom(titulo, texto, fn, msg) {
 const ACOES = {
   fechar,
   ir: b => { fechar(); irPara(b.dataset.aba); },
-  area: b => { if ((b.dataset.area === 'v') === areaV()) return; fechar(); irPara(b.dataset.area === 'v' ? 'v-inicio' : 'inicio'); window.scrollTo(0, 0); },
+  area: b => { if (!vendasLigada() || (b.dataset.area === 'v') === areaV()) return; fechar(); irPara(b.dataset.area === 'v' ? 'v-inicio' : 'inicio'); window.scrollTo(0, 0); },
   fab: () => { const a = $('#fab').dataset.acao; if (ACOES[a]) ACOES[a]({ dataset: {} }); },
   'confirmar-ok': () => { const fn = confirmarFn; confirmarFn = null; fechar(); if (fn) fn(); },
 
@@ -2378,7 +2384,7 @@ const ACOES = {
     if ((S.imoveis.length || S.casas.length || S.leiloes.length) && !S.exemplo) confirmar('Trocar tudo pelo exemplo?', 'O exemplo entra no lugar do que você anotou. Baixe um backup antes, se quiser guardar.', 'Trocar pelo exemplo', carregar);
     else carregar();
   },
-  'comecar-zero': () => confirmar('Apagar tudo e começar do zero?', S.exemplo ? 'O exemplo some e o painel fica vazio, pronto para os seus imóveis.' : nuvem ? 'Imóveis, reservas, tarefas, despesas, casas à venda e leilões somem deste aparelho, da nuvem e dos outros aparelhos ligados à conta. Baixe um backup antes, se quiser guardar.' : 'Imóveis, reservas, tarefas, despesas, casas à venda e leilões somem deste aparelho. Baixe um backup antes, se quiser guardar.', 'Apagar tudo', () => {
+  'comecar-zero': () => confirmar('Apagar tudo e começar do zero?', S.exemplo ? 'O exemplo some e o painel fica vazio, pronto para os seus imóveis.' : `Imóveis, reservas, tarefas${vendasLigada() ? ', despesas, casas à venda e leilões' : ' e despesas'} somem deste aparelho${nuvem ? ', da nuvem e dos outros aparelhos ligados à conta' : ''}. Baixe um backup antes, se quiser guardar.`, 'Apagar tudo', () => {
     const { nome, tema } = S.perfil;
     mudar(() => { const s = novoPainel(); s.perfil.nome = nome; s.perfil.tema = tema; S = s; }, 'Painel zerado');
     irPara(inicioDaArea());
@@ -2483,8 +2489,9 @@ document.addEventListener('visibilitychange', () => {
 if (document.fonts?.ready) document.fonts.ready.then(() => { if (ui.aba === 'calendario' && pronto && !S.boasVindas) ajustarCalendario(); });
 
 (async () => {
-  ui.aba = ABAS.includes(abaDoEndereco()) ? abaDoEndereco() : CV && lsLer(K_AREA) === 'v' ? 'v-inicio' : 'inicio';
   S = await carregar();
+  const pedida = abaDoEndereco(); // com #vendas, liga a área neste aparelho
+  ui.aba = ABAS.includes(pedida) && (!pedida.startsWith('v-') || vendasLigada()) ? pedida : vendasLigada() && lsLer(K_AREA) === 'v' ? 'v-inicio' : 'inicio';
   await Promise.all([conferirArmazenamento(), carregarNuvem()]);
   pronto = true;
   if (!S.boasVindas) await salvar(); // regrava nas duas cópias (e testa se o navegador deixa)
