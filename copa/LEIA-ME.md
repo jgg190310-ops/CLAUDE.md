@@ -49,9 +49,7 @@ Deixe a janela preta do servidor aberta durante a live.
 
 1. No TikTok LIVE Studio (ou no OBS), adicione uma fonte de **link / navegador**.
 2. Endereço: `http://localhost:3000/` · tamanho **1080 × 1920**.
-3. Deixe o placar **por cima** da câmera. O alto dele é transparente, então você
-   aparece ali, com o ranking de doadores no canto. Sem câmera? Desmarque
-   "Deixar espaço para a câmera" no painel e o placar ocupa a tela toda.
+3. O placar ocupa a tela toda, com o ranking de doadores embaixo dos jogos.
 4. No painel, escreva o seu @ e clique em **Conectar** (precisa estar ao vivo).
 5. Clique em **Começar copa**.
 

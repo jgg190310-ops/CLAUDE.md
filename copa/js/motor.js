@@ -28,7 +28,6 @@ const PADRAO = {
   curtidasPorGol: 0,      // 0 = curtida não vale gol
   ranking: 'moedas',      // ordem do ranking de doadores: 'moedas' ou 'gols'
   novaCopaAuto: true,     // acabou uma copa, começa outra
-  camera: true,           // deixa o alto da tela livre para a câmera
 };
 
 const TAMANHOS = [4, 8, 16, 32];
@@ -87,7 +86,6 @@ function criarMotor(opc) {
     r.curtidasPorGol = entre(r.curtidasPorGol, 0, 100000, 0);
     r.ranking = r.ranking === 'gols' ? 'gols' : 'moedas';
     r.novaCopaAuto = !!r.novaCopaAuto;
-    r.camera = !!r.camera;
     const limpo = {};
     for (const k of Object.keys(PADRAO)) limpo[k] = r[k];
     return limpo;

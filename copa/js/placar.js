@@ -467,11 +467,6 @@ function eventos(e) {
 function desenhar() {
   const e = E;
   if (!e) return;
-  const cam = (qs.has('camera') ? qs.get('camera') !== '0' : !!e.cfg.camera) ? '1' : '0';
-  if (palco.dataset.camera !== cam) {
-    palco.dataset.camera = cam;
-    feito.jogos = feito.insc = feito.chave = '';
-  }
   palco.dataset.fase = e.fase;
   cabecalho(e);
   let vista = VISTAS[e.fase] || 'espera';
@@ -525,7 +520,7 @@ function demo() {
   const tamanho = [4, 8, 16, 32].includes(Number(qs.get('times'))) ? Number(qs.get('times')) : 16;
   const motor = CopaMotor.criarMotor({
     times: TIMES,
-    cfg: { tamanho, inscricaoSeg: 16, sorteioSeg: 7, jogoSeg: 30, finalSeg: 38, prorrogacaoSeg: 14, resultadoSeg: 6, chaveSeg: 7, campeaoSeg: 16, camera: qs.get('camera') !== '0' },
+    cfg: { tamanho, inscricaoSeg: 16, sorteioSeg: 7, jogoSeg: 30, finalSeg: 38, prorrogacaoSeg: 14, resultadoSeg: 6, chaveSeg: 7, campeaoSeg: 16 },
   });
   const sim = CopaSimulador.criar(motor, TIMES);
   motor.comando('iniciar');

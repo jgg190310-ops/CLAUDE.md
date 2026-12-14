@@ -38,21 +38,19 @@ html.previa body { background: #020308; }
   transform: translate(-50%, -50%); transform-origin: 50% 50%;
   overflow: hidden; color: var(--texto); font-family: var(--f-texto);
   -webkit-user-select: none; user-select: none;
-  --topo: 548px;   /* onde acaba o espaço da câmera */
-  --fim: 1404px;   /* onde acaba a área dos jogos */
+  --topo: 176px;   /* o alto fica livre: é onde o TikTok põe o perfil e o público */
+  --fim: 1182px;   /* onde acaba a área dos jogos */
 }
-.palco[data-camera="0"] { --topo: 176px; --fim: 1182px; }
 .palco svg { display: block; }
 
 /* ---------- fundo ---------- */
 .fundo {
-  position: absolute; left: 0; right: 0; top: var(--topo); bottom: 0; overflow: hidden;
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden;
   background:
     radial-gradient(900px 520px at 8% 0%, rgba(84, 118, 255, .24), rgba(84, 118, 255, 0) 62%),
     radial-gradient(900px 520px at 92% 0%, rgba(255, 201, 74, .12), rgba(255, 201, 74, 0) 62%),
     linear-gradient(180deg, #0b1132 0%, #070b1d 48%, #04060d 100%);
 }
-.palco[data-camera="0"] .fundo { top: 0; }
 .gramado {
   position: absolute; left: -30%; right: -30%; bottom: -40px; height: 700px; opacity: .62;
   background:
@@ -66,31 +64,10 @@ html.previa body { background: #020308; }
   background: linear-gradient(180deg, #05070f 0%, rgba(5, 7, 15, .8) 34%, rgba(5, 7, 15, .22) 100%);
 }
 
-/* ---------- espaço da câmera ---------- */
-.camera { position: absolute; left: 0; right: 0; top: 0; height: var(--topo); }
-.camera::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 170px;
-  background: linear-gradient(180deg, rgba(8, 12, 34, 0), rgba(9, 14, 40, .96));
-}
-.palco[data-camera="0"] .camera { display: none; }
-.camera .aviso { display: none; }
-html.previa .camera {
-  background:
-    radial-gradient(520px 320px at 38% 46%, rgba(120, 140, 200, .22), rgba(120, 140, 200, 0) 70%),
-    repeating-linear-gradient(135deg, #10152a 0, #10152a 22px, #0d1224 22px, #0d1224 44px);
-}
-html.previa .camera .aviso {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  position: absolute; left: 60px; width: 560px; top: 236px; text-align: center; color: #7f89a8;
-}
-.camera .aviso svg { width: 74px; height: 74px; fill: #59638a; }
-.camera .aviso b { font: 700 38px/1 var(--f-cond); text-transform: uppercase; letter-spacing: .06em; }
-.camera .aviso span { font: 500 22px/1.25 var(--f-texto); max-width: 420px; }
-
 /* ---------- ranking de doadores ---------- */
 .doadores {
-  position: absolute; top: 196px; right: 20px; width: 356px; z-index: 4;
-  border-radius: 18px; padding: 10px 10px 8px;
+  position: absolute; top: 1192px; left: 20px; right: 20px; height: 190px; box-sizing: border-box; z-index: 4;
+  border-radius: 18px; padding: 10px 12px;
   background: linear-gradient(180deg, rgba(16, 23, 46, .93), rgba(8, 12, 26, .93));
   box-shadow: inset 0 0 0 1.5px rgba(255, 201, 74, .32), 0 14px 34px rgba(0, 0, 0, .5);
 }
@@ -102,11 +79,12 @@ html.previa .camera .aviso {
 .doadores h3 svg { width: 26px; height: 26px; fill: var(--ouro); flex: none; }
 .doadores h3 span { flex: 1; }
 .doadores h3 em { font: 600 18px/1 var(--f-cond); letter-spacing: .12em; color: var(--suave); font-style: normal; }
-.doadores ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.doadores ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 10px; }
 .doador {
   display: grid; grid-template-columns: 24px 40px 1fr 40px auto; align-items: center; gap: 8px;
-  height: 50px; padding: 0 8px 0 4px; border-radius: 11px; min-width: 0;
+  height: 58px; padding: 0 8px 0 4px; border-radius: 11px; min-width: 0; background: rgba(255, 255, 255, .04);
 }
+.doador:nth-child(n+7) { display: none; }
 .doador:nth-child(1) { background: linear-gradient(90deg, rgba(255, 201, 74, .22), rgba(255, 201, 74, 0)); }
 .doador .pos { font: 900 25px/1 var(--f-num); text-align: center; color: var(--suave); }
 .doador:nth-child(1) .pos { color: var(--ouro); }
@@ -126,13 +104,6 @@ html.previa .camera .aviso {
 .doadores .nada { padding: 14px 8px 12px; font: 600 23px/1.2 var(--f-cond); color: var(--suave); text-align: center; }
 .escudo { width: 100%; height: 100%; display: block; }
 img.escudo { object-fit: contain; }
-
-/* sem câmera: o ranking vira uma faixa larga embaixo dos jogos */
-.palco[data-camera="0"] .doadores { top: 1192px; left: 20px; right: 20px; width: auto; height: 190px; padding: 10px 12px; }
-.palco[data-camera="0"] .doadores ol { grid-template-columns: repeat(3, 1fr); gap: 6px 10px; }
-.palco[data-camera="0"] .doador { height: 58px; background: rgba(255, 255, 255, .04); }
-.palco[data-camera="0"] .doador:nth-child(n+7) { display: none; }
-.palco[data-camera="1"] .doador:nth-child(n+6) { display: none; }
 
 /* ---------- chamada ---------- */
 .chamada {
@@ -298,12 +269,12 @@ img.escudo { object-fit: contain; }
 .t-lg .golaco b { font-size: calc(var(--h) * .2); }
 .jogo.t-lg, .jogo.t-xl { border-radius: 30px; }
 
-.jogo.t-xl { align-items: start; padding-top: 98px; }
-.t-xl .faixa-final { position: absolute; left: 0; right: 0; top: 22px; text-align: center; font: 900 66px/1 var(--f-num); letter-spacing: .1em; text-transform: uppercase; color: var(--ouro); text-shadow: 0 0 30px rgba(255, 201, 74, .45); z-index: 1; }
+.jogo.t-xl { align-items: start; padding-top: 130px; }
+.t-xl .faixa-final { position: absolute; left: 0; right: 0; top: 36px; text-align: center; font: 900 66px/1 var(--f-num); letter-spacing: .1em; text-transform: uppercase; color: var(--ouro); text-shadow: 0 0 30px rgba(255, 201, 74, .45); z-index: 1; }
 .t-xl .faixa-final::before, .t-xl .faixa-final::after { content: ""; display: inline-block; vertical-align: middle; width: 150px; height: 4px; margin: 0 24px; background: linear-gradient(90deg, rgba(255, 201, 74, 0), var(--ouro)); }
 .t-xl .faixa-final::after { background: linear-gradient(270deg, rgba(255, 201, 74, 0), var(--ouro)); }
 .t-xl .lado { justify-content: flex-start; height: auto; gap: 10px; }
-.t-xl .lado .esc { width: 176px; height: 176px; }
+.t-xl .lado .esc { width: 260px; height: 260px; }
 .t-xl .lado .nome { font-size: 54px; }
 .t-xl .lado .meta, .t-xl .lado .fas { display: block; font-size: 24px; max-width: 100%; }
 .t-xl .placar { margin-top: 28px; gap: 14px; }
@@ -316,19 +287,14 @@ img.escudo { object-fit: contain; }
 .t-xl .selo { font-size: 26px; padding: 7px 20px; }
 .t-xl .tacas { font-size: 30px; bottom: 0; }
 .t-xl .tacas svg { width: 28px; height: 28px; }
-.t-xl .golaco { font-size: 38px; top: 112px; bottom: auto; height: 62px; border-radius: 14px; left: 14px; right: 14px; }
+.t-xl .golaco { font-size: 38px; top: 180px; bottom: auto; height: 62px; border-radius: 14px; left: 14px; right: 14px; }
 .t-xl .golaco b { font-size: 52px; }
 .craques { display: none; }
-.t-xl .craques { display: grid; gap: 5px; width: 100%; max-width: 420px; margin-top: 8px; }
+.t-xl .craques { display: grid; gap: 5px; width: 100%; max-width: 420px; margin-top: 26px; }
 .craques h4 { margin: 0 0 2px; font: 700 21px/1 var(--f-cond); letter-spacing: .16em; text-transform: uppercase; color: var(--suave); }
 .craque { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; height: 46px; padding: 0 14px 0 6px; border-radius: 12px; background: rgba(4, 7, 14, .62); text-align: left; }
 .craque span { font: 700 25px/1 var(--f-cond); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .craque b { font: 900 28px/1 var(--f-num); color: var(--ouro); }
-.palco[data-camera="0"] .t-xl .lado .esc { width: 260px; height: 260px; }
-.palco[data-camera="0"] .t-xl .golaco { top: 180px; }
-.palco[data-camera="0"] .jogo.t-xl { padding-top: 130px; }
-.palco[data-camera="0"] .t-xl .faixa-final { top: 36px; }
-.palco[data-camera="0"] .t-xl .craques { margin-top: 26px; }
 
 /* ---------- inscrições ---------- */
 .insc { display: flex; flex-direction: column; height: 100%; gap: 12px; }
@@ -391,9 +357,6 @@ img.escudo { object-fit: contain; }
 .campeao .dado { display: flex; align-items: center; gap: 10px; padding: 9px 20px; border-radius: 999px; background: rgba(4, 7, 14, .78); box-shadow: inset 0 0 0 1.5px rgba(255, 201, 74, .45); font: 700 28px/1 var(--f-cond); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .campeao .dado b { color: var(--ouro); font: 900 32px/1 var(--f-num); }
 .campeao .dado svg { width: 28px; height: 28px; fill: var(--ouro); }
-.palco[data-camera="1"] .campeao .esc { width: 236px; height: 236px; }
-.palco[data-camera="1"] .campeao h2 { font-size: 104px; }
-.palco[data-camera="1"] .campeao .quem { font-size: 58px; }
 
 /* ---------- espera ---------- */
 .espera { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
@@ -417,9 +380,8 @@ img.escudo { object-fit: contain; }
 .fala.dica { color: var(--ouro); }
 
 .confete { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; pointer-events: none; z-index: 8; }
-.demo-selo { display: none; position: absolute; left: 24px; top: 206px; z-index: 9; padding: 6px 14px; border-radius: 999px; background: rgba(4, 7, 14, .8); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .2); font: 700 20px/1 var(--f-cond); letter-spacing: .18em; text-transform: uppercase; color: #c3cae0; }
+.demo-selo { display: none; position: absolute; left: 24px; top: 130px; z-index: 9; padding: 6px 14px; border-radius: 999px; background: rgba(4, 7, 14, .8); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .2); font: 700 20px/1 var(--f-cond); letter-spacing: .18em; text-transform: uppercase; color: #c3cae0; }
 html.demo .demo-selo { display: block; }
-.palco[data-camera="0"] .demo-selo { top: 130px; }
 
 @media (prefers-reduced-motion: reduce) {
   .palco *, .palco *::before, .palco *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; }

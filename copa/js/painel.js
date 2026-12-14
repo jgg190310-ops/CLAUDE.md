@@ -187,7 +187,6 @@ function lerCfg(c) {
   $('#f-pontos').value = c.pontos;
   $('#f-curtidas').value = c.curtidasPorGol;
   $('#f-ranking').value = c.ranking;
-  $('#f-camera').checked = c.camera;
   $('#f-auto').checked = c.novaCopaAuto;
   for (const l of LIGAS) $('#f-liga-' + l.id).checked = !c.ligas.length || c.ligas.includes(l.id);
   fixos = c.fixos.slice();
@@ -217,7 +216,7 @@ $('#cfg').addEventListener('submit', ev => {
     titulo: $('#f-titulo').value, tamanho: Number($('#f-tamanho').value),
     inscricaoSeg: Number($('#f-insc').value), jogoSeg: Number($('#f-jogo').value), finalSeg: Number($('#f-final').value),
     prorrogacaoSeg: Number($('#f-prorr').value), pontos: $('#f-pontos').value, curtidasPorGol: Number($('#f-curtidas').value),
-    ranking: $('#f-ranking').value, camera: $('#f-camera').checked, novaCopaAuto: $('#f-auto').checked,
+    ranking: $('#f-ranking').value, novaCopaAuto: $('#f-auto').checked,
     ligas: LIGAS.filter(l => $('#f-liga-' + l.id).checked).map(l => l.id), fixos,
   });
   const aviso = $('#cfg-aviso'), antes = aviso.textContent;
