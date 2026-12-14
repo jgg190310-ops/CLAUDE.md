@@ -27,6 +27,7 @@ const ARQUIVO = path.join(DADOS, 'estado.json');
 const PORTA = Number(process.env.PORTA || process.env.PORT) || 3000;
 const REDE = process.argv.includes('--rede') || process.env.COPA_REDE === '1';
 const SENHA = process.env.COPA_SENHA || '';
+const ABRIR = process.argv.includes('--abrir'); // abre o painel no navegador quando o servidor estiver no ar
 const porId = new Map(TIMES.map(t => [t.id, t]));
 const log = (...a) => console.log(new Date().toLocaleTimeString('pt-BR'), ...a);
 
@@ -284,5 +285,17 @@ servidor.listen(PORTA, REDE ? '0.0.0.0' : '127.0.0.1', () => {
   console.log(`  Placar para a live   http://localhost:${PORTA}/      (fonte de navegador, 1080 x 1920)`);
   if (REDE) for (const ip of enderecos()) console.log(`  Painel pelo celular  http://${ip}:${PORTA}/painel`);
   console.log('\n  Deixe esta janela aberta durante a live. Para fechar: Ctrl+C.\n');
+  if (ABRIR) abrirNavegador(`http://localhost:${PORTA}/painel`);
   if (tk.usuario) ligarTikTok();
 });
+
+function abrirNavegador(endereco) {
+  const { spawn } = require('child_process');
+  const [prog, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', endereco]]
+    : process.platform === 'darwin' ? ['open', [endereco]] : ['xdg-open', [endereco]];
+  try {
+    const p = spawn(prog, args, { stdio: 'ignore', detached: true });
+    p.on('error', () => {}); // sem navegador para abrir: segue a vida, o endereço está na tela
+    p.unref();
+  } catch (_) {}
+}

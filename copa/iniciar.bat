@@ -24,6 +24,5 @@ if not exist node_modules (
   )
 )
 
-start "" "http://localhost:3000/painel"
-node servidor.js %*
+node servidor.js --abrir %*
 pause

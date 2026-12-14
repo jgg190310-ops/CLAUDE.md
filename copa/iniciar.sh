@@ -9,4 +9,4 @@ if [ ! -d node_modules ]; then
   echo "Preparando a copa pela primeira vez. Isso leva um minuto..."
   npm install --no-audit --no-fund || exit 1
 fi
-exec node servidor.js "$@"
+exec node servidor.js --abrir "$@"
