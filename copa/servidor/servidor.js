@@ -18,7 +18,8 @@ const { WebSocketServer } = require('ws');
 const { TIMES } = require('../js/times.js');
 const { criarMotor } = require('../js/motor.js');
 const Simulador = require('../js/simulador.js');
-const { pessoa, criarLeitorDePresentes } = require('./tiktok.js');
+const Presentes = require('../js/presentes.js');
+const { pessoa, criarLeitorDePresentes, presentesDaSala } = require('./tiktok.js');
 
 const RAIZ = path.join(__dirname, '..');
 const DADOS = path.join(__dirname, 'dados');
@@ -30,7 +31,7 @@ const porId = new Map(TIMES.map(t => [t.id, t]));
 const log = (...a) => console.log(new Date().toLocaleTimeString('pt-BR'), ...a);
 
 /* ---------- motor e o que fica guardado em disco ---------- */
-const motor = criarMotor({ times: TIMES });
+const motor = criarMotor({ times: TIMES, presentes: Presentes });
 const tk = { usuario: '', chave: process.env.EULER_API_KEY || '', estado: 'desligado', msg: '', con: null, quer: false, tentativa: 0, relogio: null, publico: 0 };
 
 try {
@@ -140,7 +141,8 @@ function enderecos() {
 function infoPainel(ws) {
   return {
     t: 'painel', liberado: ws.liberado, pedeSenha: !!SENHA, simulando: !!simulacao, rede: REDE, porta: PORTA, ips: REDE ? enderecos() : [],
-    tiktok: { usuario: tk.usuario, estado: tk.estado, msg: tk.msg, temChave: !!tk.chave, publico: tk.publico },
+    tiktok: { usuario: tk.usuario, estado: tk.estado, msg: tk.msg, temChave: !!tk.chave, publico: tk.publico, presentes: tk.presentes || 0 },
+    fila: motor.fila(),
   };
 }
 function avisarPainel() { for (const ws of wss.clients) if (ws.painel) mandar(ws, infoPainel(ws)); }
@@ -169,8 +171,12 @@ function recado(ws, bruto) {
       const t = porId.get(d.time);
       if (!t) break;
       const u = { id: 'teste-' + (numTeste++ % 6), nome: String(d.nome || 'Teste').slice(0, 30) };
-      motor.chat(u, t.apelidos.find(a => !a.fraco).a);
-      motor.presente(u, { qtd: Number(d.qtd) || 1, moedas: Number(d.moedas) || 1, nome: 'Teste' });
+      const mimo = motor.resumo().presentes[t.id];
+      if (mimo && !d.grande) motor.presente(u, { qtd: Number(d.qtd) || 1, moedas: mimo.moedas, nome: mimo.api || mimo.nome, id: mimo.id || undefined });
+      else { // sem presente do time (ou teste de presente grande): escolhe o time pelo chat
+        motor.chat(u, t.apelidos.find(a => !a.fraco).a);
+        motor.presente(u, { qtd: Number(d.qtd) || 1, moedas: d.grande ? 100 : 1, nome: d.grande ? 'Mãos em coração' : 'Rosa' });
+      }
       break;
     }
     default: return;
@@ -183,7 +189,7 @@ const leitor = criarLeitorDePresentes();
 setInterval(leitor.faxina, 30000);
 function presenteTikTok(d) {
   const p = leitor.ler(d);
-  if (p) motor.presente(p.u, { qtd: p.qtd, moedas: p.moedas, nome: p.nome });
+  if (p) motor.presente(p.u, { qtd: p.qtd, moedas: p.moedas, nome: p.nome, id: p.id, icone: p.icone });
 }
 
 function explicar(e) {
@@ -247,6 +253,11 @@ async function ligarTikTok() {
     tk.tentativa = 0;
     tk.msg = `Conectado à live de @${tk.usuario}` + (sala && sala.roomId ? ` (sala ${sala.roomId})` : '');
     log(tk.msg);
+    // a lista de presentes desta live: é dela que saem os presentes dos times, já com as figuras
+    const lista = presentesDaSala((sala && sala.availableGifts) || con.availableGifts);
+    tk.presentes = lista.length;
+    if (lista.length) { motor.comando('presentesDaLive', { lista }); log(`Presentes da live: ${lista.length}.`); }
+    else log('O TikTok não mandou a lista de presentes; sigo com a lista gravada.');
   } catch (e) {
     if (!minha()) return;
     tk.estado = 'erro';

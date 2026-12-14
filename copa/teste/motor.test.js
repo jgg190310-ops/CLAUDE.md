@@ -3,13 +3,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { TIMES } = require('../js/times.js');
+const Presentes = require('../js/presentes.js');
 const { criarMotor } = require('../js/motor.js');
 
-/* relógio e sorte controlados, para o teste dar sempre o mesmo resultado */
+/* relógio e sorte controlados, para o teste dar sempre o mesmo resultado.
+   Os testes antigos valem para a escolha do time pelo chat, com todo presente valendo 1 gol;
+   os do fim do arquivo ligam o presente de cada time e o presente caro valendo mais. */
+const ANTIGO = { pontos: 'presente', presenteDoTime: false };
 function montar(cfg) {
   let t = 1000000, semente = 7;
   const sorte = () => { semente = (semente * 16807) % 2147483647; return (semente - 1) / 2147483646; };
-  const motor = criarMotor({ times: TIMES, agora: () => t, sorte, cfg });
+  const motor = criarMotor({ times: TIMES, presentes: Presentes, agora: () => t, sorte, cfg: Object.assign({}, ANTIGO, cfg) });
   return { motor, passar: seg => { t += seg * 1000; return motor.tique(); }, agora: () => t };
 }
 const u = (id, nome) => ({ id, nome: nome || 'pessoa' + id });
@@ -252,4 +256,153 @@ test('modo moedas e curtidas valendo gol', () => {
   const e = motor.estado();
   const j = jogosDaVez(e).find(x => x.a === 'bra-cor' || x.b === 'bra-cor');
   assert.equal(j.a === 'bra-cor' ? j.pa : j.pb, 62);
+});
+
+/* ---------- presente de cada time e presente caro ---------- */
+const QUATRO = ['bra-fla', 'bra-vas', 'bra-pal', 'bra-cor'];
+const comPresentes = cfg => montar(Object.assign({ pontos: 'moedas', presenteDoTime: true, bonus: true, tamanho: 4, inscricaoSeg: 0, fixos: QUATRO }, cfg));
+const placarDe = (e, id) => { const j = jogosDaVez(e).find(x => x.a === id || x.b === id); return j.a === id ? j.pa : j.pb; };
+
+test('cada time da copa recebe um presente diferente de 1 moeda', () => {
+  const { motor } = montar({ presenteDoTime: true, tamanho: 16, inscricaoSeg: 0 });
+  motor.comando('iniciar');
+  const e = motor.estado();
+  const nomes = e.copa.times.map(id => e.copa.presentes[id].nome);
+  assert.equal(new Set(nomes).size, 16);
+  assert.ok(e.copa.times.every(id => e.copa.presentes[id].moedas === 1));
+  assert.deepEqual(nomes.slice(0, 3), ['Rosa', 'Bom jogo', 'TikTok']);
+  assert.ok(!nomes.includes('Véu do Poder')); // aparece com cadeado: fica de fora
+});
+
+test('copa de 32: acabam os de 1 moeda e entram os seguintes mais baratos', () => {
+  const { motor } = montar({ presenteDoTime: true, tamanho: 32, inscricaoSeg: 0 });
+  motor.comando('iniciar');
+  const e = motor.estado();
+  const pres = e.copa.times.map(id => e.copa.presentes[id]);
+  assert.ok(pres.every(Boolean));
+  assert.equal(new Set(pres.map(p => p.nome + p.moedas)).size, 32);
+  assert.equal(pres.filter(p => p.moedas === 1).length, 20);
+  assert.ok(Math.max(...pres.map(p => p.moedas)) <= 10);
+});
+
+test('mandar o presente do time marca gol para ele, sem digitar nada', () => {
+  const { motor, passar } = comPresentes();
+  motor.comando('iniciar');
+  passar(10);
+  let e = motor.estado();
+  const [t1, t2] = e.copa.times;
+  const p1 = e.copa.presentes[t1], p2 = e.copa.presentes[t2];
+  assert.equal(motor.presente(u(1, 'Ana'), { nome: p1.nome, moedas: 1, qtd: 3 }), 'gol');
+  assert.equal(motor.presente(u(2, 'Bia'), { nome: p2.nome, moedas: 1, qtd: 1 }), 'gol');
+  e = motor.estado();
+  assert.equal(placarDe(e, t1), 3);
+  assert.equal(placarDe(e, t2), 1);
+  // quem mandou passa a torcer pelo time: aparece no ranking com o escudo dele
+  assert.equal(e.ranking.find(r => r.nome === 'Ana').time, t1);
+  // trocou de presente, trocou de time
+  motor.presente(u(1, 'Ana'), { nome: p2.nome, moedas: 1, qtd: 1 });
+  e = motor.estado();
+  assert.equal(placarDe(e, t2), 2);
+  assert.equal(e.ranking.find(r => r.nome === 'Ana').time, t2);
+});
+
+test('o presente chega do TikTok em inglês e com número: vale do mesmo jeito', () => {
+  const { motor, passar } = comPresentes();
+  motor.comando('iniciar');
+  passar(10);
+  let e = motor.estado();
+  const daRosa = e.copa.times.find(id => e.copa.presentes[id].nome === 'Rosa');
+  const doGG = e.copa.times.find(id => e.copa.presentes[id].nome === 'Bom jogo');
+  motor.presente(u(1), { nome: 'Rose', moedas: 1, qtd: 2, id: '5655', icone: 'https://cdn.exemplo/rose.png' });
+  motor.presente(u(2), { nome: 'GG', moedas: 1, qtd: 1, id: '6064' });
+  e = motor.estado();
+  assert.equal(placarDe(e, daRosa), 2);
+  assert.equal(placarDe(e, doGG), 1);
+  assert.equal(e.copa.presentes[daRosa].icone, 'https://cdn.exemplo/rose.png'); // aprendeu a figura
+  // depois de aprender o número, vale por ele mesmo se o nome vier diferente
+  motor.presente(u(1), { nome: 'Rosa 🌹', moedas: 1, qtd: 1, id: '5655' });
+  assert.equal(placarDe(motor.estado(), daRosa), 3);
+  // "Rosa" de 10 moedas é outro presente: não é o do time
+  const antes = placarDe(motor.estado(), daRosa);
+  motor.presente(u(3), { nome: 'Rosa', moedas: 10, qtd: 1 });
+  assert.equal(placarDe(motor.estado(), daRosa), antes);
+});
+
+test('presente mais caro vale mais gols para o time de quem mandou', () => {
+  const { motor, passar } = comPresentes();
+  motor.comando('iniciar');
+  passar(10);
+  const e = motor.estado();
+  const t1 = e.copa.times[0];
+  motor.presente(u(1, 'Ana'), { nome: e.copa.presentes[t1].nome, moedas: 1, qtd: 1 }); // escolheu o time: 1 gol
+  motor.presente(u(1, 'Ana'), { nome: 'Rosquinha', moedas: 30, qtd: 1 });               // 30
+  assert.equal(placarDe(motor.estado(), t1), 31);
+  motor.presente(u(1, 'Ana'), { nome: 'Mãos em coração', moedas: 100, qtd: 1 });        // 100 × 1,5
+  assert.equal(placarDe(motor.estado(), t1), 181);
+  motor.presente(u(1, 'Ana'), { nome: 'Galáxia', moedas: 1000, qtd: 1 });               // 1000 × 2
+  assert.equal(placarDe(motor.estado(), t1), 2181);
+  assert.equal(motor.estado().ranking[0].v, 1131); // o ranking conta as moedas de verdade
+});
+
+test('sem bônus vale 1 gol por moeda; no modo antigo, 1 gol por presente', () => {
+  for (const [cfg, espera] of [[{ bonus: false }, 1001], [{ pontos: 'presente' }, 2]]) {
+    const { motor, passar } = comPresentes(cfg);
+    motor.comando('iniciar');
+    passar(10);
+    const e = motor.estado();
+    const t1 = e.copa.times[0];
+    motor.presente(u(1), { nome: e.copa.presentes[t1].nome, moedas: 1, qtd: 1 });
+    motor.presente(u(1), { nome: 'Galáxia', moedas: 1000, qtd: 1 });
+    assert.equal(placarDe(motor.estado(), t1), espera);
+  }
+});
+
+test('presente caro de quem ainda não escolheu time fica guardado', () => {
+  const { motor, passar } = comPresentes();
+  motor.comando('iniciar');
+  passar(10);
+  const e = motor.estado();
+  const t1 = e.copa.times[0];
+  assert.equal(motor.presente(u(7, 'Zé'), { nome: 'Rosquinha', moedas: 30, qtd: 1 }), 'guardado');
+  assert.equal(placarDe(motor.estado(), t1), 0);
+  motor.presente(u(7, 'Zé'), { nome: e.copa.presentes[t1].nome, moedas: 1, qtd: 1 });
+  assert.equal(placarDe(motor.estado(), t1), 31);
+});
+
+test('lista de presentes da live: entra com número e figura, e dá para tirar um presente', () => {
+  const lista = [
+    { id: '5655', nome: 'Rose', moedas: 1, icone: 'https://cdn.exemplo/rose.png' },
+    { id: '6064', nome: 'GG', moedas: 1, icone: 'https://cdn.exemplo/gg.png' },
+    { id: '9001', nome: 'Presente Novo', moedas: 1, icone: 'https://cdn.exemplo/novo.png' },
+    { id: '9002', nome: 'Outro Novo', moedas: 1, icone: 'javascript:alert(1)' },
+    { id: '5879', nome: 'Doughnut', moedas: 30, icone: 'https://cdn.exemplo/donut.png' },
+    { id: '9003', nome: 'Mais Um', moedas: 1, icone: '' },
+  ];
+  const { motor, passar } = comPresentes();
+  motor.comando('iniciar');
+  motor.comando('presentesDaLive', { lista });
+  let e = motor.estado();
+  const pres = e.copa.times.map(id => e.copa.presentes[id]);
+  assert.deepEqual(pres.map(p => p.nome), ['Rosa', 'Bom jogo', 'Presente Novo', 'Outro Novo']); // conhecidos em português
+  assert.equal(pres[0].icone, 'https://cdn.exemplo/rose.png');
+  assert.equal(pres[3].icone, ''); // endereço estranho não passa
+  assert.equal(motor.fila().daLive, true);
+  // tira o "GG" da distribuição: o segundo time ganha o próximo da fila
+  motor.comando('cfg', { semPresente: ['Bom jogo'] });
+  e = motor.estado();
+  assert.deepEqual(e.copa.times.map(id => e.copa.presentes[id].nome), ['Rosa', 'Presente Novo', 'Outro Novo', 'Mais Um']);
+  passar(10);
+  motor.presente(u(1), { nome: 'qualquer nome', moedas: 1, qtd: 4, id: '9001' });
+  assert.equal(placarDe(motor.estado(), e.copa.times[1]), 4);
+});
+
+test('desligado, ninguém ganha presente e o jogo volta a ser pelo chat', () => {
+  const { motor, passar } = comPresentes({ presenteDoTime: false });
+  motor.comando('iniciar');
+  passar(10);
+  const e = motor.estado();
+  assert.deepEqual(e.copa.presentes, {});
+  motor.chat(u(1), 'flamengo');
+  motor.presente(u(1), { nome: 'Rosa', moedas: 1, qtd: 2 });
+  assert.equal(placarDe(motor.estado(), 'bra-fla'), 2);
 });

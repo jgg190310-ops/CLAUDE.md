@@ -74,10 +74,21 @@
         <label for="f-jogo">Cada fase (s)<input id="f-jogo" type="number" min="10" max="3600" inputmode="numeric"></label>
         <label for="f-final">Final (s)<input id="f-final" type="number" min="10" max="3600" inputmode="numeric"></label>
         <label for="f-prorr">Gol de ouro (s)<input id="f-prorr" type="number" min="0" max="600" inputmode="numeric"><small>0 = empate vai aos pênaltis</small></label>
-        <label for="f-pontos">Quanto vale<select id="f-pontos"><option value="presente">Cada presente = 1 gol</option><option value="moedas">Cada moeda = 1 gol</option></select></label>
+        <label for="f-pontos">Quanto vale<select id="f-pontos"><option value="moedas">Presente caro vale mais (1 moeda = 1 gol)</option><option value="presente">Todo presente vale 1 gol</option></select></label>
         <label for="f-curtidas">Curtidas por gol<input id="f-curtidas" type="number" min="0" max="100000" inputmode="numeric"><small>0 = curtida não vale</small></label>
         <label for="f-ranking">Ranking de doadores por<select id="f-ranking"><option value="moedas">Moedas doadas</option><option value="gols">Gols marcados</option></select></label>
+        <label class="marca" for="f-bonus"><input id="f-bonus" type="checkbox"> Bônus do presente grande: 100+ moedas vale 1,5× e 1000+ vale 2×</label>
         <label class="marca" for="f-auto"><input id="f-auto" type="checkbox"> Começar outra copa sozinho quando acabar</label>
+        <fieldset class="largo">
+          <legend>Presente de cada time <small>(fica ao lado do escudo; quem manda marca gol para aquele time)</small></legend>
+          <div class="linha">
+            <label class="marca" for="f-mimo"><input id="f-mimo" type="checkbox"> Dar um presente para cada time</label>
+            <label class="curto" for="f-preco">Preço (moedas)<input id="f-preco" type="number" min="1" max="1000" inputmode="numeric"></label>
+          </div>
+          <p class="nota" id="fila-fonte"></p>
+          <div class="fichas" id="fila"></div>
+          <p class="nota">Clique num presente para tirá-lo da distribuição (por exemplo, um que aparece com cadeado para quem assiste). Os times recebem os presentes nessa ordem.</p>
+        </fieldset>
         <fieldset class="largo">
           <legend>Ligas que participam</legend>
           <div class="fichas" id="f-ligas"></div>
@@ -102,7 +113,8 @@
       <form class="linha" id="teste">
         <label class="some" for="t-time">Time</label><select id="t-time"></select>
         <label class="some" for="t-qtd">Quantos presentes</label><input id="t-qtd" type="number" value="1" min="1" max="999" inputmode="numeric">
-        <button class="b">Mandar presente de teste</button>
+        <button class="b">Mandar o presente do time</button>
+        <button class="b" type="button" id="t-grande">Mandar presente de 100 moedas</button>
       </form>
     </section>
 
@@ -135,6 +147,7 @@
 
 <!--COPA_CONFIG-->
 <script src="js/times.js"></script>
+<script src="js/presentes.js"></script>
 <script src="js/motor.js"></script>
 <script src="js/escudos.js"></script>
 <script src="js/painel.js"></script>

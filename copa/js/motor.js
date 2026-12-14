@@ -24,7 +24,11 @@ const PADRAO = {
   resultadoSeg: 8,
   chaveSeg: 10,
   campeaoSeg: 30,
-  pontos: 'presente',     // 'presente' = cada presente vale 1 gol · 'moedas' = cada moeda vale 1 gol
+  pontos: 'moedas',       // 'moedas' = cada moeda vale 1 gol (presente caro vale mais) · 'presente' = todo presente vale 1 gol
+  bonus: true,            // presente grande rende mais: 100+ moedas vale 1,5× e 1000+ vale 2×
+  presenteDoTime: true,   // cada time ganha um presente barato, mostrado ao lado do escudo
+  precoPresente: 1,       // preço (em moedas) dos presentes que vão para os times
+  semPresente: [],        // presentes que não entram nessa distribuição
   curtidasPorGol: 0,      // 0 = curtida não vale gol
   ranking: 'moedas',      // ordem do ranking de doadores: 'moedas' ou 'gols'
   novaCopaAuto: true,     // acabou uma copa, começa outra
@@ -82,7 +86,11 @@ function criarMotor(opc) {
     r.resultadoSeg = entre(r.resultadoSeg, 3, 120, PADRAO.resultadoSeg);
     r.chaveSeg = entre(r.chaveSeg, 3, 120, PADRAO.chaveSeg);
     r.campeaoSeg = entre(r.campeaoSeg, 5, 600, PADRAO.campeaoSeg);
-    r.pontos = r.pontos === 'moedas' ? 'moedas' : 'presente';
+    r.pontos = r.pontos === 'presente' ? 'presente' : 'moedas';
+    r.bonus = !!r.bonus;
+    r.presenteDoTime = !!r.presenteDoTime;
+    r.precoPresente = entre(r.precoPresente, 1, 1000, 1);
+    r.semPresente = [...new Set((Array.isArray(r.semPresente) ? r.semPresente : []).map(limpar).filter(Boolean))].slice(0, 200);
     r.curtidasPorGol = entre(r.curtidasPorGol, 0, 100000, 0);
     r.ranking = r.ranking === 'gols' ? 'gols' : 'moedas';
     r.novaCopaAuto = !!r.novaCopaAuto;
@@ -105,6 +113,74 @@ function criarMotor(opc) {
     rev: 0,
   };
   const emCampo = new Map(); // time → { j, lado } na rodada que está valendo
+
+  /* ---------- o presente de cada time ---------- */
+  const CAT = opc.presentes || { PRESENTES: [], achar: () => null };
+  let daLive = null; // presentes da live de verdade (o servidor manda ao conectar); sem isso vale a lista gravada
+  const indice2 = { id: new Map(), nome: new Map(), comeco: [] };
+
+  function candidatos(comBloqueados) {
+    const fora = new Set(m.cfg.semPresente);
+    const base = daLive || CAT.PRESENTES.map(p => ({
+      id: '', api: '', nome: p.nome, en: p.en, moedas: p.moedas, icone: '', emoji: p.emoji,
+      ordem: p.ordem, travado: p.travado, evitar: p.evitar, cortado: p.cortado,
+    }));
+    return base
+      .filter(p => p.moedas >= m.cfg.precoPresente && !p.travado && !p.evitar && (comBloqueados || !fora.has(limpar(p.nome))))
+      .sort((x, y) => x.moedas - y.moedas || x.ordem - y.ordem);
+  }
+
+  /* dá um presente para cada time da copa: primeiro os do preço escolhido e, se faltar, os seguintes */
+  function distribuir() {
+    if (!m.copa) return;
+    const fila = m.cfg.presenteDoTime ? candidatos() : [];
+    m.copa.presentes = {};
+    m.copa.times.forEach((id, i) => {
+      const p = fila[i];
+      if (p) m.copa.presentes[id] = { id: p.id || '', api: p.api || '', nome: p.nome, en: p.en || '', moedas: p.moedas, icone: p.icone || '', emoji: p.emoji || '', cortado: !!p.cortado };
+    });
+    indexar();
+  }
+
+  function indexar() {
+    indice2.id.clear(); indice2.nome.clear(); indice2.comeco.length = 0;
+    const pres = (m.copa && m.copa.presentes) || {};
+    for (const t of Object.keys(pres)) {
+      const p = pres[t];
+      if (p.id) indice2.id.set(String(p.id), t);
+      for (const k of new Set([limpar(p.nome), limpar(p.api), limpar(p.en)])) {
+        if (!k) continue;
+        if (p.cortado && k === limpar(p.nome)) { indice2.comeco.push({ k, t, moedas: p.moedas }); continue; }
+        if (!indice2.nome.has(k)) indice2.nome.set(k, []);
+        indice2.nome.get(k).push({ t, moedas: p.moedas });
+      }
+    }
+  }
+
+  /* de que time é este presente? Pelo número dele; sem número, pelo nome e pelo preço */
+  function timeDoPresente(p) {
+    if (!m.copa || !m.copa.presentes) return null;
+    const id = p.id != null && p.id !== '' ? String(p.id) : '';
+    if (id && indice2.id.has(id)) return indice2.id.get(id);
+    const k = limpar(p.nome);
+    if (!k) return null;
+    const moedas = Number(p.moedas) || 0;
+    const bate = c => !moedas || !c.moedas || c.moedas === moedas;
+    const achado = (indice2.nome.get(k) || []).find(bate) || indice2.comeco.find(c => k.startsWith(c.k) && bate(c));
+    if (!achado) return null;
+    const alvo = m.copa.presentes[achado.t];
+    if (id && !alvo.id) { alvo.id = id; indice2.id.set(id, achado.t); } // aprende para as próximas vezes
+    if (p.icone && !alvo.icone && /^https:\/\//.test(String(p.icone))) alvo.icone = String(p.icone).slice(0, 500);
+    return achado.t;
+  }
+
+  /* quantos gols vale: presente caro vale mais */
+  function valor(qtd, unidade) {
+    if (m.cfg.pontos !== 'moedas') return qtd;
+    const u = Math.max(1, unidade);
+    const fator = m.cfg.bonus ? (u >= 1000 ? 2 : u >= 100 ? 1.5 : 1) : 1;
+    return Math.round(qtd * u * fator);
+  }
   let aoMudar = opc.aoMudar || null;
 
   function mudou() { m.rev++; if (aoMudar) aoMudar(); }
@@ -301,16 +377,19 @@ function criarMotor(opc) {
   function presente(u, p) {
     if (!u || u.id == null) return null;
     p = p || {};
-    const r = torcedor(u);
+    const r = torcedor(u), uid = String(u.id);
     const qtd = entre(p.qtd, 1, 100000, 1);
     const unidade = entre(p.moedas, 0, 1000000, 0);
     r.moedas += qtd * (unidade || 1);
-    const pts = m.cfg.pontos === 'moedas' ? qtd * Math.max(1, unidade) : qtd;
+    // mandou o presente de um time: passa a torcer por ele
+    const doTime = timeDoPresente({ id: p.id, nome: p.nome, moedas: unidade, icone: p.icone });
+    if (doTime && r.t !== doTime) escolher(uid, r, doTime);
+    const pts = valor(qtd, unidade);
     if (m.fase === 'inscricao' && r.t && elegivel(r.t)) {
       m.votos[r.t] = (m.votos[r.t] || 0) + pts;
       if (!m.votoTs[r.t]) m.votoTs[r.t] = agora();
     }
-    const fim = creditar(String(u.id), r, pts, p.nome || 'presente');
+    const fim = creditar(uid, r, pts, p.nome || 'presente');
     mudou();
     return fim;
   }
@@ -386,8 +465,9 @@ function criarMotor(opc) {
     for (let n = dentro.length / 2, r = 0; n >= 1; n /= 2, r++) {
       rodadas.push(Array.from({ length: n }, (_, i) => (r === 0 ? jogo(i, dentro[i * 2], dentro[i * 2 + 1]) : jogo(i))));
     }
-    m.copa = { times: dentro, rodadas, rodada: -1, campeao: null, craque: null };
+    m.copa = { times: dentro, rodadas, rodada: -1, campeao: null, craque: null, presentes: {} };
     emCampo.clear();
+    distribuir();
     fase('sorteio', m.cfg.sorteioSeg);
     narrar(`Chaves sorteadas: ${dentro.length} times no mata-mata`);
   }
@@ -507,7 +587,27 @@ function criarMotor(opc) {
         gol(ref, pts, { nome: 'Apresentador', foto: '', gols: 0, tot: 0 }, null, 'painel');
         break;
       }
-      case 'cfg': m.cfg = ajustarCfg(Object.assign({}, m.cfg, d)); break;
+      case 'cfg': m.cfg = ajustarCfg(Object.assign({}, m.cfg, d)); distribuir(); break;
+      case 'presentesDaLive': { // a lista de presentes da live, com número, preço e figura de cada um
+        const visto = new Set();
+        const lista = [];
+        for (const g of (Array.isArray(d.lista) ? d.lista : []).slice(0, 2000)) {
+          if (!g) continue;
+          const id = String(g.id == null ? '' : g.id).slice(0, 24), api = String(g.nome || '').slice(0, 60);
+          const moedas = entre(g.moedas, 0, 1000000, 0);
+          if (!id || !api || moedas < 1 || visto.has(id)) continue;
+          visto.add(id);
+          const c = CAT.achar(api, moedas);
+          lista.push({
+            id, api, nome: c && !c.cortado ? c.nome : api, en: c ? c.en : '', moedas,
+            icone: /^https:\/\//.test(String(g.icone || '')) ? String(g.icone).slice(0, 500) : '',
+            emoji: c ? c.emoji : '', ordem: c ? c.ordem : 10000 + lista.length, travado: false, evitar: !!(c && c.evitar), cortado: false,
+          });
+        }
+        daLive = lista.length ? lista : null;
+        distribuir();
+        break;
+      }
       case 'zerarTitulos': m.titulos = {}; break;
       case 'zerarRanking': for (const r of m.torcida.values()) { r.tot = 0; r.moedas = 0; r.gols = 0; } break;
       default: return false;
@@ -550,6 +650,10 @@ function criarMotor(opc) {
       const ult = m.copa.rodadas.length - 1;
       e.copa = {
         times: m.copa.times, rodada: m.copa.rodada, campeao: m.copa.campeao, craque: m.copa.craque,
+        presentes: Object.fromEntries(Object.keys(m.copa.presentes || {}).map(t => {
+          const p = m.copa.presentes[t];
+          return [t, { nome: p.nome, moedas: p.moedas, icone: p.icone, emoji: p.emoji }];
+        })),
         rodadas: m.copa.rodadas.map((rod, r) => rod.map(j => {
           const o = { a: j.a, b: j.b, pa: j.pa, pb: j.pb, est: j.est, v: j.v, pen: j.pen, ouro: j.ouro };
           if (r === m.copa.rodada) {
@@ -579,6 +683,7 @@ function criarMotor(opc) {
       fase: m.fase,
       abertos: [...emCampo.keys()].filter(id => aberto(id)),
       naCopa: m.copa ? m.copa.times.slice() : [],
+      presentes: (m.copa && m.copa.presentes) || {},
       ligas: m.cfg.ligas.slice(),
     };
   }
@@ -618,6 +723,7 @@ function criarMotor(opc) {
     m.restante = m.pausado ? s.falta : null;
     m.fimEm = !m.pausado && s.falta != null && m.fase !== 'espera' ? agora() + s.falta : null;
     emCampo.clear();
+    if (m.copa && !m.copa.presentes) distribuir(); else indexar();
     if (m.copa && (m.fase === 'jogo' || m.fase === 'prorrogacao')) {
       for (const j of rodadaAtual()) { emCampo.set(j.a, { j, lado: 'a' }); emCampo.set(j.b, { j, lado: 'b' }); }
     }
@@ -625,8 +731,17 @@ function criarMotor(opc) {
     return true;
   }
 
+  /* presentes que podem ir para os times (os primeiros da fila), para o painel mostrar e bloquear */
+  function fila() {
+    const fora = new Set(m.cfg.semPresente);
+    return {
+      daLive: !!daLive,
+      lista: candidatos(true).slice(0, 48).map(p => ({ nome: p.nome, moedas: p.moedas, icone: p.icone, emoji: p.emoji, fora: fora.has(limpar(p.nome)) })),
+    };
+  }
+
   return {
-    chat, presente, curtida, tique, comando, estado, resumo, salvar, carregar,
+    chat, presente, curtida, tique, comando, estado, resumo, salvar, carregar, fila,
     acharTime: (txt, jaTem) => { const t = acharTime(txt, !!jaTem); return t ? t.id : null; },
     get cfg() { return m.cfg; },
     get rev() { return m.rev; },

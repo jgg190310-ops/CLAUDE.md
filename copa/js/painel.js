@@ -21,6 +21,7 @@ if (!window.COPA_AO_VIVO) { // aberto sem o servidor (por exemplo, direto do arq
 
 let ws = null, E = null, P = null, desvio = 0;
 let cfgLida = false, fixos = [], revJogos = '';
+let foraDaFila = new Set(), filaVista = '';
 
 const enviar = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const cmd = (nome, dados) => enviar({ c: 'cmd', nome, dados: dados || {} });
@@ -80,6 +81,7 @@ function painel() {
   $('#l-rede').innerHTML = P.rede && P.ips.length
     ? 'Painel pelo celular (mesma rede Wi-Fi): ' + P.ips.map(ip => `<b>http://${esc(ip)}:${P.porta}/painel</b>`).join(' ou ')
     : 'Para controlar pelo celular, feche o servidor e abra de novo com <code>npm run rede</code> (ou <b>iniciar-rede.bat</b>).';
+  desenharFila();
   const quadro = $('#previa');
   if (!quadro.src && getComputedStyle(quadro.closest('.lateral')).display !== 'none') quadro.src = './?previa=1';
 }
@@ -96,6 +98,30 @@ $('#teste').addEventListener('submit', ev => {
   ev.preventDefault();
   enviar({ c: 'teste', time: $('#t-time').value, qtd: Number($('#t-qtd').value) || 1, nome: 'Teste' });
 });
+$('#t-grande').addEventListener('click', () => enviar({ c: 'teste', time: $('#t-time').value, qtd: 1, grande: true, nome: 'Teste' }));
+
+/* presentes que vão para os times: clique tira ou devolve */
+function desenharFila() {
+  if (!P || !P.fila) return;
+  const chave = JSON.stringify(P.fila) + [...foraDaFila].join();
+  if (chave === filaVista) return;
+  filaVista = chave;
+  $('#fila-fonte').textContent = P.fila.daLive
+    ? `Usando a lista de presentes da sua live (${P.tiktok.presentes} presentes), com as figuras de verdade.`
+    : 'Usando a lista gravada da tela de presentes. Ao conectar à live, entra a lista de verdade, com as figuras.';
+  $('#fila').innerHTML = P.fila.lista.map(p => {
+    const fig = p.icone ? `<img src="${esc(p.icone)}" alt="" referrerpolicy="no-referrer">` : esc(p.emoji || '🎁');
+    return `<button type="button" class="ficha${foraDaFila.has(limpar(p.nome)) ? ' fora' : ''}" data-mimo="${esc(p.nome)}"><span class="fig">${fig}</span>${esc(p.nome)} <small>${p.moedas}</small></button>`;
+  }).join('');
+}
+$('#fila').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-mimo]');
+  if (!b) return;
+  const k = limpar(b.dataset.mimo);
+  if (foraDaFila.has(k)) foraDaFila.delete(k); else foraDaFila.add(k);
+  desenharFila();
+});
+
 $('#l-copiar').addEventListener('click', () => {
   const campo = $('#l-placar');
   campo.select();
@@ -188,6 +214,11 @@ function lerCfg(c) {
   $('#f-curtidas').value = c.curtidasPorGol;
   $('#f-ranking').value = c.ranking;
   $('#f-auto').checked = c.novaCopaAuto;
+  $('#f-bonus').checked = c.bonus;
+  $('#f-mimo').checked = c.presenteDoTime;
+  $('#f-preco').value = c.precoPresente;
+  foraDaFila = new Set(c.semPresente);
+  desenharFila();
   for (const l of LIGAS) $('#f-liga-' + l.id).checked = !c.ligas.length || c.ligas.includes(l.id);
   fixos = c.fixos.slice();
   desenharFixos();
@@ -216,6 +247,7 @@ $('#cfg').addEventListener('submit', ev => {
     titulo: $('#f-titulo').value, tamanho: Number($('#f-tamanho').value),
     inscricaoSeg: Number($('#f-insc').value), jogoSeg: Number($('#f-jogo').value), finalSeg: Number($('#f-final').value),
     prorrogacaoSeg: Number($('#f-prorr').value), pontos: $('#f-pontos').value, curtidasPorGol: Number($('#f-curtidas').value),
+    bonus: $('#f-bonus').checked, presenteDoTime: $('#f-mimo').checked, precoPresente: Number($('#f-preco').value) || 1, semPresente: [...foraDaFila],
     ranking: $('#f-ranking').value, novaCopaAuto: $('#f-auto').checked,
     ligas: LIGAS.filter(l => $('#f-liga-' + l.id).checked).map(l => l.id), fixos,
   });

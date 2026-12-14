@@ -18,6 +18,28 @@ function pessoa(u) {
   };
 }
 
+/* endereço da figura de um presente, onde quer que ela venha */
+function figura(g) {
+  if (!g) return '';
+  for (const campo of [g.giftImage, g.image, g.icon]) {
+    const lista = campo && (campo.url || campo.urlList || campo.url_list);
+    const u = Array.isArray(lista) ? lista[0] : lista;
+    if (typeof u === 'string' && u.startsWith('https://')) return u;
+  }
+  return '';
+}
+
+/* a lista de presentes da sala, do jeito que o motor espera: número, nome, preço e figura */
+function presentesDaSala(lista) {
+  if (!Array.isArray(lista)) return [];
+  return lista.map(g => g && ({
+    id: String(g.id == null ? '' : g.id),
+    nome: String(g.name || g.giftName || ''),
+    moedas: Number(g.diamond_count != null ? g.diamond_count : g.diamondCount) || 0,
+    icone: figura(g),
+  })).filter(g => g && g.id && g.nome && g.moedas > 0);
+}
+
 /* Presente "de sequência" (a rosa, por exemplo) chega várias vezes enquanto a pessoa
    aperta, com o total subindo: 1, 2, 3... e mais uma vez no fim. Devolve só a diferença
    de cada aviso, para o gol aparecer na hora e nenhum presente contar duas vezes. */
@@ -41,7 +63,7 @@ function criarLeitorDePresentes(agora) {
       if (d.repeatEnd) sequencias.delete(k); else sequencias.set(k, { n: total, ts: agora() });
       if (qtd <= 0) return null;
     }
-    return { u, qtd, moedas, nome };
+    return { u, qtd, moedas, nome, id: String(d.giftId || g.id || ext.id || ''), icone: figura(g) || figura(ext) };
   }
 
   /* esquece sequências que ficaram sem o aviso de fim */
@@ -53,4 +75,4 @@ function criarLeitorDePresentes(agora) {
   return { ler, faxina };
 }
 
-module.exports = { pessoa, criarLeitorDePresentes };
+module.exports = { pessoa, criarLeitorDePresentes, presentesDaSala, figura };

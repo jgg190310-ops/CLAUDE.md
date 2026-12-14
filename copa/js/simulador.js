@@ -11,7 +11,8 @@ const NOMES = ('lucas_mt bia.souza rafa10 gui_santos carol.fut pedrinho77 ana.cl
   'juninho_sp nanda.lima caio.rj bruno_cwb tati.bh dudu_poa isa.ferreira felipe_ne gabi.reis renan_zl lara.m igor.fsa ' +
   'paulinha matheus_gyn sofia.r diego.ctba luan_091 bela.costa kaua_ssa yasmin.a tio_beto vo_zeca dona_cida ' +
   'ze_da_arquibancada professor_ivo careca.do.bar rei_do_churrasco nati.maria joca.pe duda_fut').split(' ');
-const PRESENTES = [['Rosa', 1], ['Rosa', 1], ['Rosa', 1], ['Coração', 5], ['Rosquinha', 30], ['Boné', 99]];
+/* presentes maiores, que valem mais gols para o time de quem manda */
+const GRANDES = [['Mãos fazendo coração', 5], ['Perfume', 20], ['Rosquinha', 30], ['Rosquinha', 30], ['Chapéu e Bigode', 99], ['Mãos em coração', 100], ['Pistola de dinheiro', 500]];
 
 function criar(motor, times, opc) {
   const sorte = (opc && opc.sorte) || Math.random;
@@ -49,12 +50,23 @@ function criar(motor, times, opc) {
     let vezes = r.fase === 'prorrogacao' ? (sorte() < 0.05 ? 1 : 0) : 1 + (sorte() < 0.4 ? 1 : 0);
     while (vezes-- > 0) {
       const bot = um(bots);
-      if (!bot.time || !r.abertos.includes(bot.time)) { dizer(bot, comPeso(r.abertos, calorDe)); continue; }
-      if (sorte() > calorDe(bot.time) / 1.85) continue;
+      const time = bot.time && r.abertos.includes(bot.time) && sorte() < 0.85 ? bot.time : comPeso(r.abertos, calorDe);
+      if (sorte() > calorDe(time) / 1.85) continue;
+      const mimo = r.presentes[time];
+      if (!mimo) { // sem presente do time: escolhe pelo chat, como antes
+        if (bot.time !== time) dizer(bot, time);
+        motor.presente(bot, { qtd: 1, moedas: 1, nome: 'presente' });
+        continue;
+      }
+      if (bot.time === time && sorte() < 0.07) { // de vez em quando, um presente maior
+        const [nome, moedas] = um(GRANDES);
+        motor.presente(bot, { qtd: 1, moedas, nome });
+        continue;
+      }
       const x = sorte();
-      const qtd = x < 0.6 ? 1 : x < 0.8 ? 2 : x < 0.93 ? 5 : x < 0.985 ? 10 : 30;
-      const [nome, moedas] = um(PRESENTES);
-      motor.presente(bot, { qtd, moedas, nome });
+      const qtd = x < 0.55 ? 1 : x < 0.78 ? 2 : x < 0.92 ? 5 : x < 0.985 ? 10 : 30;
+      motor.presente(bot, { qtd, moedas: mimo.moedas, nome: mimo.api || mimo.nome, id: mimo.id || undefined });
+      bot.time = time;
     }
   }
 

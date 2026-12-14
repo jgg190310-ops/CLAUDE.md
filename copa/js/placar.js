@@ -49,6 +49,12 @@ function texto(sel, txt, ajusta) {
   if (ajusta) caber(el);
 }
 
+/* a figura do presente: a do TikTok quando o servidor já sabe qual é; senão, um emoji parecido */
+function figura(p) {
+  const e = esc(p.emoji || '🎁');
+  return p.icone ? `<img src="${esc(p.icone)}" alt="" referrerpolicy="no-referrer" data-e="${e}" onerror="this.replaceWith(this.dataset.e)">` : e;
+}
+
 function rosto(p) {
   const nome = String(p.nome || '?');
   const letra = (nome.match(/[a-z0-9À-ÿ]/i) || ['?'])[0];
@@ -62,7 +68,12 @@ function rosto(p) {
 function cabecalho(e) {
   texto('#titulo', e.cfg.titulo, true);
   texto('#edicao', e.numero ? 'Copa nº ' + e.numero : 'Copa das torcidas');
-  texto('#regra', e.cfg.pontos === 'moedas' ? 'Cada moeda = 1 gol' : 'Cada presente = 1 gol');
+  texto('#regra', e.cfg.pontos === 'moedas' ? '1 moeda = 1 gol' : 'Cada presente = 1 gol');
+  // recados da faixa amarela: revezam a cada poucos segundos
+  const jogando = (e.fase === 'jogo' || e.fase === 'prorrogacao') && e.copa && Object.keys(e.copa.presentes || {}).length > 0;
+  const lista = [jogando ? 'Mande o presente ao lado do escudo do seu time' : 'Digite o nome do seu time no chat'];
+  if (e.cfg.pontos === 'moedas') lista.push(e.cfg.bonus ? 'Presente maior vale mais: 100+ moedas 1,5× · 1000+ 2×' : 'Presente maior vale mais gols para o seu time');
+  if (lista.join('|') !== recados.join('|')) { recados = lista; recadoVez = 0; texto('#recado', recados[0], true); }
   const c = e.copa;
   const n = c && c.rodada >= 0 ? c.rodadas[c.rodada].length : 0;
   const rodada = n === 1 ? 'Grande final' : nomeDaRodada(n);
@@ -88,6 +99,15 @@ function cabecalho(e) {
   const tr = $('#trilha');
   if (tr.innerHTML !== trilha) tr.innerHTML = trilha;
 }
+
+let recados = [], recadoVez = 0;
+setInterval(() => {
+  if (recados.length < 2) return;
+  recadoVez = (recadoVez + 1) % recados.length;
+  const el = $('#recado');
+  texto(el, recados[recadoVez], true);
+  if (el.animate) el.animate([{ opacity: 0, transform: 'translateY(60%)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'ease-out' });
+}, 5500);
 
 function relogio() {
   const e = E;
@@ -155,13 +175,15 @@ function htmlJogo(j, i, tam) {
   const info = t => `<div class="info"><span class="nome">${nome(t)}</span><span class="fas"></span><span class="meta"></span><div class="craques"></div></div>`;
   // camisa clara pede uma luz mais fraca, para o nome branco continuar legível
   const luz = t => (0.62 - 0.4 * Esc.lum(Esc.corViva(t))).toFixed(2);
-  const escudo = t => `<div class="esc">${Esc.html(t)}<span class="tacas"></span></div>`;
+  // escudo e, colado nele, o presente do time
+  const escudo = t => `<div class="esc">${Esc.html(t)}<span class="tacas"></span><span class="mimo-mini"></span></div>`;
+  const dupla = (t, l) => `<div class="dupla">${l === 'a' ? '<div class="mimo"></div>' + escudo(t) : escudo(t) + '<div class="mimo"></div>'}</div>`;
   return `<div class="jogo t-${tam}" style="--ca:${Esc.trio(Esc.corViva(a))};--cb:${Esc.trio(Esc.corViva(b))};--la:${luz(a)};--lb:${luz(b)}">` +
     (tam === 'xl' ? '<div class="faixa-final">Grande final</div>' : '') +
     `<div class="luz a"></div><div class="luz b"></div><div class="clarao a"></div><div class="clarao b"></div>` +
-    `<div class="lado a"><span class="selo"></span>${info(a)}${escudo(a)}</div>` +
+    `<div class="lado a"><span class="selo"></span>${info(a)}${dupla(a, 'a')}</div>` +
     `<div class="placar"><b class="pa" data-n="1">0</b><i>×</i><b class="pb" data-n="1">0</b></div>` +
-    `<div class="lado b">${escudo(b)}${info(b)}<span class="selo"></span></div>` +
+    `<div class="lado b">${dupla(b, 'b')}${info(b)}<span class="selo"></span></div>` +
     `<div class="forca"><i class="fa"></i><i class="fb"></i><u></u></div></div>`;
 }
 
@@ -172,7 +194,8 @@ function montarJogos(lista, chave) {
   const vao = { xs: 6, sm: 6, md: 10, lg: 14, xl: 0 }[tam];
   let h = (miolo.clientHeight - vao * (linhas - 1)) / linhas;
   if (tam === 'md') h = Math.min(h, 204);
-  if (tam === 'sm' || tam === 'xs') h = Math.min(h, 104);
+  if (tam === 'sm') h = Math.min(h, 104);
+  if (tam === 'xs') h = Math.min(h, 86);
   const box = $('#v-jogos');
   box.innerHTML = `<div class="jogos${n >= 16 ? ' c2' : ''}" style="--h:${h}px;--vao:${vao}px">${lista.map((j, i) => htmlJogo(j, i, tam)).join('')}</div>`;
   jg.tam = tam;
@@ -190,6 +213,8 @@ function montarJogos(lista, chave) {
       el['cra' + l] = q(`.lado.${l} .craques`);
       el['tac' + l] = q(`.lado.${l} .tacas`);
       el['selo' + l] = q(`.lado.${l} .selo`);
+      el['mimo' + l] = q(`.lado.${l} .mimo`);
+      el['mini' + l] = q(`.lado.${l} .mimo-mini`);
       caber(el['nome' + l]);
     }
     return el;
@@ -221,9 +246,22 @@ function atualizarJogo(el, j, e, n) {
     }
     const fas = l === 'a' ? j.fa : j.fb, cra = (l === 'a' ? j.ca : j.cb) || [];
     // linha de baixo do nome: quem mais marcou pelo time (ou o tamanho da torcida)
+    // o presente do time, sempre ao lado do escudo
+    const mimo = (e.copa.presentes || {})[l === 'a' ? j.a : j.b];
+    const km = mimo ? mimo.nome + '|' + mimo.icone + '|' + mimo.emoji : '';
+    if (c['g' + l] !== km) {
+      c['g' + l] = km;
+      el['mimo' + l].innerHTML = mimo ? `<span class="fig">${figura(mimo)}</span><small>${esc(mimo.nome)}</small>` : '';
+      el['mini' + l].innerHTML = mimo ? figura(mimo) : '';
+      el['lado' + l].classList.toggle('sem-mimo', !mimo);
+      mudouLargura = true;
+    }
+    // nas telas grandes, a linha de baixo do nome diz qual presente mandar e o tamanho da torcida
     const fasTxt = plural(fas || 0, 'torcedor', 'torcedores');
-    if (c['f' + l] !== fasTxt) { c['f' + l] = fasTxt; el['fas' + l].textContent = fasTxt; }
-    const meta = jg.tam === 'xl' ? '' : cra[0] ? `<b>★</b> ${esc(cra[0].nome)} <b>${num(cra[0].pts)}</b>` : (jg.tam === 'sm' ? esc(fasTxt) : '');
+    const linha = mimo && (jg.tam === 'lg' || jg.tam === 'xl') ? `mande <b>${esc(mimo.nome)}</b>` : esc(fasTxt);
+    if (c['f' + l] !== linha) { c['f' + l] = linha; el['fas' + l].innerHTML = linha; }
+    const craque = cra[0] ? `<b>★</b> ${esc(cra[0].nome)} <b>${num(cra[0].pts)}</b>` : '';
+    const meta = jg.tam === 'xl' ? '' : jg.tam === 'sm' ? (mimo ? `mande <b>${esc(mimo.nome)}</b>` : craque || esc(fasTxt)) : craque;
     if (c['m' + l] !== meta) {
       c['m' + l] = meta;
       if (!(el['ate' + l] > Date.now())) el['meta' + l].innerHTML = meta;
@@ -286,7 +324,7 @@ function animarGol(ev) {
     meta.innerHTML = el.cache['m' + l] || '';
   }, 2320);
   const lado = el['lado' + l];
-  if (ev.pts >= 10 && !lado.querySelector('.golaco')) {
+  if (ev.pts >= 30 && !lado.querySelector('.golaco')) { // presente grande ganha faixa
     const g = document.createElement('div');
     g.className = 'golaco';
     g.innerHTML = `<b>+${num(ev.pts)}</b><span>Golaço!</span>`;
@@ -519,7 +557,7 @@ function demo() {
   document.documentElement.classList.add('demo', 'previa');
   const tamanho = [4, 8, 16, 32].includes(Number(qs.get('times'))) ? Number(qs.get('times')) : 16;
   const motor = CopaMotor.criarMotor({
-    times: TIMES,
+    times: TIMES, presentes: window.CopaPresentes,
     cfg: { tamanho, inscricaoSeg: 16, sorteioSeg: 7, jogoSeg: 30, finalSeg: 38, prorrogacaoSeg: 14, resultadoSeg: 6, chaveSeg: 7, campeaoSeg: 16 },
   });
   const sim = CopaSimulador.criar(motor, TIMES);

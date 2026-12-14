@@ -1,7 +1,8 @@
 # Copa das Torcidas
 
-Mata-mata de torcidas para live do TikTok. Quem assiste digita o nome do time no chat
-e cada presente enviado vira **1 gol** para esse time. Os times se enfrentam em
+Mata-mata de torcidas para live do TikTok. Cada time tem um presente de 1 moeda, que
+fica ao lado do escudo: quem manda esse presente marca **1 gol** para aquele time, e
+presente mais caro vale mais gols. Os times se enfrentam em
 confrontos eliminatórios (oitavas, quartas, semifinal e final) até sair o campeão,
 e a copa seguinte começa sozinha.
 
@@ -13,17 +14,23 @@ Premier League, Ligue 1, Liga Saudita, Liga Portugal, Serie A italiana e Bundesl
 1. **Inscrições.** O placar pergunta "Qual é o seu time?". Cada pessoa digita o nome
    (ou o apelido: "mengão", "barça", "galo"). Os mais pedidos entram na copa; se sobrar
    vaga, o sistema sorteia.
-2. **Sorteio das chaves** e bola rolando: todos os jogos da fase acontecem ao mesmo tempo.
-3. **Cada presente = 1 gol** para o time de quem mandou. O nome da pessoa aparece
-   embaixo do time, e o presente grande ganha a faixa "Golaço".
-4. **Empate** vai para a prorrogação com **gol de ouro**: quem marcar primeiro passa.
+2. **Sorteio das chaves.** Cada time da copa ganha um presente de 1 moeda (rosa, GG,
+   casquinha de sorvete...), que fica **sempre ao lado do escudo**.
+3. **Mandou o presente do time, é gol dele.** Não precisa digitar nada: o presente já
+   diz para quem é. Quem manda passa a torcer por aquele time e aparece no ranking com
+   o escudo dele.
+4. **Presente mais caro vale mais.** Cada moeda vale 1 gol, e os grandes têm bônus:
+   de 100 moedas para cima vale 1,5× e de 1000 para cima vale em dobro. O presente
+   caro vai para o time que a pessoa escolheu (pelo presente do time ou pelo chat) e
+   ganha a faixa "Golaço" no placar.
+5. **Empate** vai para a prorrogação com **gol de ouro**: quem marcar primeiro passa.
    Se ninguém marcar, pênaltis (sorteio).
-5. **Nenhum presente se perde.** Se a pessoa ainda não escolheu time, ou o time dela
+6. **Nenhum presente se perde.** Se a pessoa ainda não escolheu time, ou o time dela
    não está jogando naquele momento, os gols ficam guardados e entram quando ela
-   digitar um time em campo ou quando o time dela voltar a jogar.
-6. **Top doadores**: ranking de quem mais doou na live, com o escudo do time de cada um.
+   escolher um time em campo ou quando o time dela voltar a jogar.
+7. **Top doadores**: ranking de quem mais doou na live, com o escudo do time de cada um.
 
-Para trocar de time basta digitar o nome do outro ("sou vasco", "vasco").
+Para trocar de time basta mandar o presente do outro, ou digitar o nome ("sou vasco").
 
 ## Como abrir
 
@@ -58,8 +65,9 @@ Deixe a janela preta do servidor aberta durante a live.
 - **Conectar à sua live**: liga o placar ao chat e aos presentes da sua live.
 - **A copa agora**: começar, pausar, pular fase, dar ou tirar tempo, encerrar. Durante
   os jogos dá para dar gol na mão para qualquer time (botões +1 e +5).
-- **Configurar**: nome da copa, 4/8/16/32 times, duração de cada fase, se vale
-  presente ou moeda, curtidas valendo gol, ligas que participam e times com vaga garantida.
+- **Configurar**: nome da copa, 4/8/16/32 times, duração de cada fase, quanto vale
+  cada presente, bônus do presente grande, curtidas valendo gol, ligas que participam,
+  times com vaga garantida e os presentes que vão para os times.
 - **Testar sem estar ao vivo**: liga uma torcida de mentira para você ver tudo
   funcionando antes da live. Desligue antes de entrar ao vivo.
 - **Pelo celular**: abra com `iniciar-rede.bat` (ou `npm run rede`) e use o endereço
@@ -78,6 +86,22 @@ A copa fica salva: se o servidor fechar no meio, ele volta de onde parou.
   Não são os escudos oficiais. Para usar uma imagem no lugar, salve-a em `logos/`
   com o id do time (por exemplo `logos/bra-fla.png`).
 
+## Os presentes
+
+- A lista de presentes (nome e preço) veio da gravação da tela de presentes do TikTok
+  de 14/12/2026 e está em `js/presentes.js`. São 20 presentes de 1 moeda sem cadeado,
+  o bastante para uma copa de 16. Na copa de 32, depois deles entram os de 5 e 10 moedas.
+- Ao conectar, o servidor pede ao TikTok a lista de presentes **daquela live**, com o
+  número e a figura de cada um. A partir daí o placar mostra a figura de verdade ao
+  lado do escudo e reconhece o presente pelo número, que é o jeito mais seguro. Antes
+  disso (ou se o TikTok não mandar a lista) vale a lista gravada, com um emoji parecido
+  no lugar da figura e o reconhecimento pelo nome e pelo preço.
+- No painel, em **Configurar → Presente de cada time**, dá para trocar o preço, tirar
+  um presente da distribuição (por exemplo, um que aparece com cadeado para quem
+  assiste) ou desligar tudo e voltar ao jogo só pelo chat.
+- O TikTok muda presentes e preços quando quer. Se um presente sumir, tire-o da lista
+  no painel.
+
 ## O que é bom saber
 
 - O TikTok não tem um jeito oficial de ler o chat e os presentes de uma live. A
@@ -94,7 +118,8 @@ A copa fica salva: se o servidor fechar no meio, ele volta de onde parou.
 index.html, copa.css     o placar (aberto sem servidor, roda uma demonstração)
 painel.html, painel.css  o painel de controle
 js/times.js              os times
-js/motor.js              as regras da copa (inscrição, gols, empate, campeão)
+js/presentes.js          os presentes do TikTok (nome e preço)
+js/motor.js              as regras da copa (inscrição, presentes, gols, empate, campeão)
 js/placar.js             o desenho do placar
 js/escudos.js            os escudos
 js/simulador.js          a torcida de mentira

@@ -187,8 +187,23 @@ img.escudo { object-fit: contain; }
 .lado .nome { display: block; max-width: 100%; font: 700 calc(var(--h) * .4)/1 var(--f-cond); letter-spacing: .012em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 2px 6px rgba(0, 0, 0, .7); }
 .lado .meta, .lado .fas { display: block; min-height: 1.06em; font: 600 calc(var(--h) * .235)/1.06 var(--f-cond); letter-spacing: .04em; color: #c9cfe3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lado .fas { display: none; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); }
-.lado .meta b { color: var(--ouro); font-weight: 700; }
+.lado .meta b, .lado .fas b { color: var(--ouro); font-weight: 700; }
 .lado .meta.gol { color: var(--ouro); font-weight: 700; }
+.dupla { flex: none; display: flex; align-items: center; gap: calc(var(--h) * .07); }
+/* o presente do time: sempre colado no escudo, para todo mundo saber qual mandar */
+.mimo { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.mimo:empty { display: none; }
+.mimo .fig, .mimo-mini {
+  display: grid; place-items: center; overflow: hidden; border-radius: 50%; line-height: 1;
+  background: radial-gradient(circle at 50% 35%, #26335f, #0a0f20); box-shadow: 0 0 0 2.5px var(--ouro), 0 4px 10px rgba(0, 0, 0, .55);
+}
+.mimo .fig { width: calc(var(--h) * .56); height: calc(var(--h) * .56); font-size: calc(var(--h) * .33); }
+.mimo .fig img, .mimo-mini img { width: 84%; height: 84%; object-fit: contain; display: block; }
+.mimo small { display: none; max-width: calc(var(--h) * 1.5); font: 700 calc(var(--h) * .15)/1.1 var(--f-cond); letter-spacing: .05em; text-transform: uppercase; color: var(--ouro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mimo-mini { display: none; position: absolute; bottom: -7%; width: 48%; height: 48%; font-size: calc(var(--h) * .24); }
+.mimo-mini:empty { display: none !important; }
+.lado.a .mimo-mini { left: -18%; }
+.lado.b .mimo-mini { right: -18%; }
 .tacas { position: absolute; bottom: -6%; display: none; align-items: center; gap: 2px; padding: 2px 7px 2px 5px; border-radius: 999px; background: #0a0e1c; box-shadow: 0 0 0 1.5px var(--ouro); font: 900 calc(var(--h) * .22)/1 var(--f-num); color: var(--ouro); }
 .tacas.tem { display: inline-flex; }
 .tacas svg { width: calc(var(--h) * .2); height: calc(var(--h) * .2); fill: var(--ouro); }
@@ -208,8 +223,9 @@ img.escudo { object-fit: contain; }
   transition: color .3s, box-shadow .3s;
 }
 .placar b[data-n="3"] { font-size: calc(var(--h) * .6); }
-.placar b[data-n="4"] { font-size: calc(var(--h) * .47); }
-.placar b[data-n="5"] { font-size: calc(var(--h) * .38); }
+.placar b[data-n="4"] { font-size: calc(var(--h) * .42); }
+.placar b[data-n="5"] { font-size: calc(var(--h) * .34); }
+.placar b[data-n="6"], .placar b[data-n="7"] { font-size: calc(var(--h) * .28); }
 .placar i { font: 700 calc(var(--h) * .3)/1 var(--f-cond); font-style: normal; color: var(--suave); }
 .jogo[data-lider="a"] .pa, .jogo[data-lider="b"] .pb { color: var(--ouro); box-shadow: inset 0 0 0 2.5px var(--ouro), 0 0 28px rgba(255, 201, 74, .26); }
 
@@ -230,28 +246,47 @@ img.escudo { object-fit: contain; }
 .t-xs .placar b { min-width: calc(var(--h) * .84); }
 .t-xs .lado { padding: 0 calc(var(--h) * .1) 0 calc(var(--h) * .2); gap: calc(var(--h) * .1); }
 .t-xs .lado.b { padding: 0 calc(var(--h) * .2) 0 calc(var(--h) * .1); }
-.t-xs .selo, .t-xs .meta { display: none !important; }
-.t-xs .lado .nome { font-size: calc(var(--h) * .43); }
+.t-xs .selo, .t-xs .meta, .t-xs .mimo, .t-xs .tacas { display: none !important; }
+.t-xs .mimo-mini { display: grid; }
+.t-xs .placar b[data-n="4"] { font-size: calc(var(--h) * .36); }
+.t-xs .placar b[data-n="5"] { font-size: calc(var(--h) * .29); }
+.t-xs .placar b[data-n="6"], .t-xs .placar b[data-n="7"] { font-size: calc(var(--h) * .24); }
+.t-xs .lado .nome { font-size: calc(var(--h) * .4); }
+.t-xs .lado .esc { width: calc(var(--h) * .72); height: calc(var(--h) * .72); }
 
-/* quartas: mais espaço, entra a torcida de cada lado */
-.t-md .lado .esc { width: calc(var(--h) * .7); height: calc(var(--h) * .7); }
-.t-md .lado .nome { font-size: calc(var(--h) * .28); }
-.t-md .lado .meta, .t-md .lado .fas { display: block; font-size: calc(var(--h) * .135); }
-.t-md .placar b { min-width: calc(var(--h) * .9); height: calc(var(--h) * .66); font-size: calc(var(--h) * .58); }
-.t-md .placar b[data-n="3"] { font-size: calc(var(--h) * .46); }
-.t-md .placar b[data-n="4"] { font-size: calc(var(--h) * .36); }
-.t-md .placar b[data-n="5"] { font-size: calc(var(--h) * .3); }
+/* quartas: escudo e presente em cima, nome embaixo */
+.t-md .lado .esc { width: calc(var(--h) * .5); height: calc(var(--h) * .5); }
+.t-md .lado .nome { font-size: calc(var(--h) * .2); }
+.t-md .lado .meta { font-size: calc(var(--h) * .105); }
+.t-md .mimo .fig { width: calc(var(--h) * .36); height: calc(var(--h) * .36); font-size: calc(var(--h) * .21); }
+.t-md .mimo small { font-size: calc(var(--h) * .085); max-width: calc(var(--h) * .7); }
+.t-md .placar b { width: calc(var(--h) * .82); min-width: 0; height: calc(var(--h) * .62); font-size: calc(var(--h) * .54); padding: 0; }
+.t-md .placar b[data-n="3"] { font-size: calc(var(--h) * .42); }
+.t-md .placar b[data-n="4"] { font-size: calc(var(--h) * .31); }
+.t-md .placar b[data-n="5"] { font-size: calc(var(--h) * .26); }
+.t-md .placar b[data-n="6"], .t-md .placar b[data-n="7"] { font-size: calc(var(--h) * .21); }
 .t-md .placar i { font-size: calc(var(--h) * .2); }
 .t-md .forca { height: 7px; }
-.t-md .selo { font-size: calc(var(--h) * .14); }
-.t-md .tacas { font-size: calc(var(--h) * .15); }
-.t-md .tacas svg { width: calc(var(--h) * .14); height: calc(var(--h) * .14); }
-.t-md .golaco { font-size: calc(var(--h) * .27); bottom: 7px; }
-.t-md .golaco b { font-size: calc(var(--h) * .4); }
+.t-md .selo { font-size: calc(var(--h) * .1); padding: 4px 14px; }
+.t-md .tacas { font-size: calc(var(--h) * .11); bottom: 0; }
+.t-md .tacas svg { width: calc(var(--h) * .1); height: calc(var(--h) * .1); }
+.t-md .golaco { font-size: calc(var(--h) * .19); top: 30%; bottom: 30%; }
+.t-md .golaco b { font-size: calc(var(--h) * .27); }
 
 /* semifinais e final: escudo em cima, nome embaixo */
-.t-lg .lado, .t-xl .lado { flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 0 20px; gap: calc(var(--h) * .03); }
-.t-lg .lado .esc, .t-xl .lado .esc { order: -1; }
+.t-md .lado, .t-lg .lado, .t-xl .lado { flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 0 20px; gap: calc(var(--h) * .03); }
+.t-md .dupla, .t-lg .dupla, .t-xl .dupla { order: -1; }
+.t-md .selo, .t-lg .selo, .t-xl .selo { order: 2; }
+.t-md .mimo small, .t-lg .mimo small, .t-xl .mimo small { display: block; }
+.t-md .lado .info { align-items: center; width: 100%; gap: 3px; }
+.t-lg .dupla, .t-xl .dupla { position: relative; }
+.t-lg .mimo, .t-xl .mimo { position: absolute; bottom: -3%; z-index: 2; }
+.t-lg .lado.a .mimo, .t-xl .lado.a .mimo { left: -9%; }
+.t-lg .lado.b .mimo, .t-xl .lado.b .mimo { right: -9%; }
+.t-lg .mimo small, .t-xl .mimo small { display: none; }
+.t-lg .mimo .fig { width: calc(var(--h) * .2); height: calc(var(--h) * .2); font-size: calc(var(--h) * .12); }
+.t-xl .mimo .fig { width: 100px; height: 100px; font-size: 58px; }
+.t-lg .tacas, .t-xl .tacas { bottom: auto !important; top: 0; }
 .t-lg .lado .esc { width: calc(var(--h) * .46); height: calc(var(--h) * .46); }
 .t-lg .lado .info, .t-xl .lado .info { align-items: center; width: 100%; gap: 4px; }
 .t-lg .lado .nome { font-size: calc(var(--h) * .135); }
@@ -260,6 +295,7 @@ img.escudo { object-fit: contain; }
 .t-lg .placar b[data-n="3"] { font-size: calc(var(--h) * .32); }
 .t-lg .placar b[data-n="4"] { font-size: calc(var(--h) * .25); }
 .t-lg .placar b[data-n="5"] { font-size: calc(var(--h) * .2); }
+.t-lg .placar b[data-n="6"], .t-lg .placar b[data-n="7"] { font-size: calc(var(--h) * .165); }
 .t-lg .placar i { font-size: calc(var(--h) * .13); }
 .t-lg .forca { height: 9px; }
 .t-lg .selo { font-size: calc(var(--h) * .07); padding: 6px 16px; }
@@ -274,7 +310,7 @@ img.escudo { object-fit: contain; }
 .t-xl .faixa-final::before, .t-xl .faixa-final::after { content: ""; display: inline-block; vertical-align: middle; width: 150px; height: 4px; margin: 0 24px; background: linear-gradient(90deg, rgba(255, 201, 74, 0), var(--ouro)); }
 .t-xl .faixa-final::after { background: linear-gradient(270deg, rgba(255, 201, 74, 0), var(--ouro)); }
 .t-xl .lado { justify-content: flex-start; height: auto; gap: 10px; }
-.t-xl .lado .esc { width: 260px; height: 260px; }
+.t-xl .lado .esc { width: 232px; height: 232px; }
 .t-xl .lado .nome { font-size: 54px; }
 .t-xl .lado .meta, .t-xl .lado .fas { display: block; font-size: 24px; max-width: 100%; }
 .t-xl .placar { margin-top: 28px; gap: 14px; }
@@ -282,6 +318,7 @@ img.escudo { object-fit: contain; }
 .t-xl .placar b[data-n="3"] { font-size: 122px; }
 .t-xl .placar b[data-n="4"] { font-size: 94px; }
 .t-xl .placar b[data-n="5"] { font-size: 76px; }
+.t-xl .placar b[data-n="6"], .t-xl .placar b[data-n="7"] { font-size: 62px; }
 .t-xl .placar i { font-size: 46px; }
 .t-xl .forca { height: 12px; }
 .t-xl .selo { font-size: 26px; padding: 7px 20px; }
