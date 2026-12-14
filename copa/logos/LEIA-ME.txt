@@ -1,7 +1,12 @@
 Escudos próprios (opcional)
 
-O placar já desenha um escudo para cada time. Para usar uma imagem no lugar,
-salve-a nesta pasta com o id do time: bra-fla.png, esp-rma.png, eng-liv.webp...
+O placar já desenha um escudo para cada time. Para usar uma imagem no lugar, salve-a
+nesta pasta com o id do time: bra-fla.png, esp-rma.png, eng-liv.webp...
 Os ids estão em copa/js/times.js (liga + código, por exemplo "bra-fla").
 Formatos aceitos: png, webp, jpg e svg. De preferência quadrada, com fundo transparente.
-Use só imagens que você tem direito de usar na sua live.
+
+Para colocar todos de uma vez, use a ferramenta (dentro da pasta copa):
+  node ferramentas/importar-escudos.js "C:\caminho\da\pasta\de\escudos"
+
+Escudos oficiais são marcas dos clubes. Use só na sua própria live; esta pasta não vai
+para o GitHub e as imagens não devem entrar num produto vendido.

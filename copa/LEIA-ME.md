@@ -83,8 +83,16 @@ A copa fica salva: se o servidor fechar no meio, ele volta de onde parou.
 - Temporadas usadas: Brasil 2026 mais os quatro que sobem para 2027; Argentina 2026
   mais o Godoy Cruz; MLS 2026; Europa e Arábia Saudita 2026/27.
 - Os escudos são desenhados pelo próprio sistema com as cores e a sigla de cada time.
-  Não são os escudos oficiais. Para usar uma imagem no lugar, salve-a em `logos/`
-  com o id do time (por exemplo `logos/bra-fla.png`).
+  Não são os escudos oficiais.
+- **Escudos reais (opcional).** Baixe uma pasta com imagens de escudos e rode, dentro da
+  pasta `copa`, `node ferramentas/importar-escudos.js "C:\caminho\da\pasta"`. A ferramenta
+  descobre de que time é cada imagem pelo nome do arquivo e pela pasta (Brazil, Spain...) e
+  copia para `logos/` com o nome certo. Ela mostra quais times ficaram sem imagem (esses
+  continuam com o desenhado). Use `--simular` para ver o resultado sem copiar. Depois feche
+  e abra o servidor de novo. Também dá para salvar uma imagem à mão em `logos/` com o id do
+  time (por exemplo `logos/bra-fla.png`).
+- Escudos oficiais são marcas dos clubes: use só na sua própria live. A pasta `logos/` não
+  vai para o GitHub e não deve entrar num produto vendido.
 
 ## Os presentes
 
@@ -125,5 +133,6 @@ js/escudos.js            os escudos
 js/simulador.js          a torcida de mentira
 servidor/servidor.js     liga TikTok, placar e painel
 servidor/tiktok.js       leitura dos presentes do TikTok
+ferramentas/             importar-escudos.js (coloca escudos reais nos times)
 teste/                   testes automáticos (cd servidor && npm test)
 ```

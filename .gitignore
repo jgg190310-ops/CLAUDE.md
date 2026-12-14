@@ -4,3 +4,5 @@ node_modules/
 .wrangler/
 .dev.vars
 copa/servidor/dados/
+copa/logos/*
+!copa/logos/LEIA-ME.txt
