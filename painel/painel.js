@@ -340,6 +340,10 @@ async function carregar() {
   try { deLS = lerJSON(localStorage.getItem(KEY)); } catch (e) { /* bloqueado */ }
   try { deIDB = lerJSON(await comPrazo(idbLer(), 2000)); } catch (e) { /* sem IndexedDB */ }
   const melhor = [deLS, deIDB].filter(Boolean).sort((a, b) => (b.salvoEm || 0) - (a.salvoEm || 0))[0];
+  if (melhor && melhor.exemplo) { // o exemplo é só para ver: nada do que foi mexido nele fica guardado
+    const novo = exemplo(); novo.perfil.nome = String(melhor.perfil?.nome || ''); novo.perfil.tema = melhor.perfil?.tema || 'sistema'; novo.boasVindas = false;
+    return novo;
+  }
   if (melhor) return migrar(melhor);
   const novo = vazio(); novo.boasVindas = true;
   return novo;
@@ -350,7 +354,7 @@ function salvar() {
   if (!pronto) return Promise.resolve();
   S.salvoEm = Date.now();
   if (!aplicando) agendarSinc();
-  const txt = JSON.stringify(S);
+  const txt = JSON.stringify(S.exemplo ? { v: 2, exemplo: true, perfil: S.perfil, salvoEm: S.salvoEm } : S); // do exemplo, só se guarda o nome e o tema
   try { localStorage.setItem(KEY, txt); armaz.ls = true; } catch (e) { armaz.ls = false; }
   filaIDB = filaIDB.then(() => idbGravar(txt)).then(() => { armaz.idb = true; }, () => { armaz.idb = false; }).then(() => {
     const falhou = !armaz.ls && !armaz.idb;
@@ -1003,7 +1007,7 @@ const bloco = (titulo, corpo, acao = '', cls = '') => `<section class="bloco ${c
 const linkAcao = (txt, acao, attrs = '') => `<button class="topo-link" type="button" data-a="${acao}" ${attrs}>${txt}${ic('dir')}</button>`;
 const navMes = (ym, acao) => `<div class="mesnav" role="group" aria-label="Mês"><button type="button" class="ic-btn" data-a="${acao}" data-d="-1" aria-label="Mês anterior">${ic('esq')}</button><span class="mesnav-m" aria-live="polite">${maiuscula(rotMes(ym))}</span><button type="button" class="ic-btn" data-a="${acao}" data-d="1" aria-label="Próximo mês">${ic('dir')}</button>${ym !== mesDe(hoje()) ? `<button type="button" class="btn-mini" data-a="${acao}" data-d="0">Hoje</button>` : ''}</div>`;
 function bannerExemplo() {
-  return `<div class="exemplo-faixa"><p><b>Você está vendo um exemplo.</b> ${areaV() ? 'Cinco casas e três leilões inventados' : 'Duas casas inventadas'}, para mostrar como o painel fica com dados.</p><button class="btn-mini" type="button" data-a="comecar-zero">Começar do zero</button></div>`;
+  return `<div class="exemplo-faixa"><p><b>Você está vendo um exemplo.</b> ${areaV() ? 'Cinco casas e três leilões inventados' : 'Duas casas inventadas'}. Pode mexer à vontade: o que você anotar aqui não fica guardado.</p><button class="btn-mini" type="button" data-a="comecar-zero">Começar do zero</button></div>`;
 }
 function primeiroPasso() {
   return `<section class="passo"><span class="passo-ic">${ic('casa')}</span><h2>Comece cadastrando o seu imóvel</h2><p>É o primeiro passo. Logo depois, você liga o Airbnb e o Booking, as reservas entram sozinhas e o painel monta o calendário, os alertas e o financeiro.</p><button class="btn" type="button" data-a="novo-imovel">${ic('mais')}Cadastrar imóvel</button></section>`;
@@ -2538,8 +2542,8 @@ document.addEventListener('visibilitychange', () => {
 if (document.fonts?.ready) document.fonts.ready.then(() => { if (ui.aba === 'calendario' && pronto && !S.boasVindas) ajustarCalendario(); });
 
 (async () => {
-  S = await carregar();
   const pedida = abaDoEndereco(); // com #vendas, liga a área neste aparelho
+  S = await carregar();
   ui.aba = ABAS.includes(pedida) && (!pedida.startsWith('v-') || vendasLigada()) ? pedida : vendasLigada() && lsLer(K_AREA) === 'v' ? 'v-inicio' : 'inicio';
   await Promise.all([conferirArmazenamento(), carregarNuvem()]);
   pronto = true;
