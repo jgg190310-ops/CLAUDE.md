@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copa das Torcidas</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="copa.css">
+</head>
+<body>
+<!-- Placar da copa para a live (1080×1920). Aberto pelo servidor, mostra a copa de verdade;
+     aberto direto, sem servidor, roda uma demonstração com torcida de mentira. -->
+<div class="palco" id="palco" data-camera="1" data-fase="espera">
+  <div class="fundo"><div class="gramado"></div></div>
+
+  <div class="camera" id="camera">
+    <div class="aviso">
+      <svg viewBox="0 0 64 64"><path d="M22 14h20l4 6h8a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V24a4 4 0 0 1 4-4h8zm10 12a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/></svg>
+      <b>Sua câmera aparece aqui</b>
+      <span>no TikTok Live Studio, deixe o placar por cima da câmera</span>
+    </div>
+  </div>
+
+  <aside class="doadores" id="doadores" aria-label="Ranking de doadores">
+    <h3><svg viewBox="0 0 64 64"><path d="M8 22h48v12H8zM12 36h18v20H16a4 4 0 0 1-4-4zm22 0h18v16a4 4 0 0 1-4 4H34zM30 22V12c-4-8-16-6-14 2 1 5 8 8 14 8zm4 0V12c4-8 16-6 14 2-1 5-8 8-14 8z"/></svg><span>Top doadores</span><em id="doadores-un"></em></h3>
+    <ol id="doadores-lista"></ol>
+  </aside>
+
+  <div class="chamada" id="chamada">
+    <div class="um">Digite o nome do seu time no chat</div>
+    <div class="dois"><svg viewBox="0 0 64 64"><path d="M8 22h48v12H8zM12 36h18v20H16a4 4 0 0 1-4-4zm22 0h18v16a4 4 0 0 1-4 4H34zM30 22V12c-4-8-16-6-14 2 1 5 8 8 14 8zm4 0V12c4-8 16-6 14 2-1 5-8 8-14 8z"/></svg><span id="regra">Cada presente = 1 gol</span></div>
+  </div>
+
+  <header class="barra">
+    <div class="marca">
+      <svg viewBox="0 0 64 64"><path d="M18 6h28v6h10c0 12-5 19-13 20-2 5-5 8-8 9v7h7a3 3 0 0 1 3 3v7H19v-7a3 3 0 0 1 3-3h7v-7c-3-1-6-4-8-9C13 31 8 24 8 12h10zm0 12h-4c.8 4 2.200 6.600 4.600 8-.4-2.500-.6-5.200-.6-8zm28 0c0 2.800-.2 5.500-.6 8 2.400-1.400 3.800-4 4.600-8z"/></svg>
+      <div><small id="edicao">Copa das torcidas</small><b id="titulo">Copa dos Gigantes</b></div>
+    </div>
+    <div class="relogio" id="relogio"><b id="tempo">--:--</b><i id="tempo-barra"></i></div>
+    <div class="etapa"><b id="etapa">Em instantes</b><span id="situacao">Aguarde</span></div>
+    <div class="trilha" id="trilha"></div>
+  </header>
+
+  <main class="miolo" id="miolo">
+    <section class="vista" id="v-espera"></section>
+    <section class="vista" id="v-insc"></section>
+    <section class="vista" id="v-jogos"></section>
+    <section class="vista" id="v-chave"></section>
+    <section class="vista" id="v-campeao"></section>
+  </main>
+
+  <footer class="lance" id="lance"><span class="rotulo">Lance a lance</span><div class="fala" id="fala"></div></footer>
+
+  <canvas class="confete" id="confete" width="1080" height="1920"></canvas>
+  <div class="demo-selo" id="demo-selo">Demonstração</div>
+</div>
+
+<!--COPA_CONFIG-->
+<script src="js/times.js"></script>
+<script src="js/motor.js"></script>
+<script src="js/simulador.js"></script>
+<script src="js/escudos.js"></script>
+<script src="js/placar.js"></script>
+</body>
+</html>

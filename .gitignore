@@ -3,3 +3,4 @@ scratchpad/
 node_modules/
 .wrangler/
 .dev.vars
+copa/servidor/dados/
