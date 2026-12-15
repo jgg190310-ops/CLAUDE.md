@@ -1512,40 +1512,73 @@ function lerLiberacao() {
   liberarCom(m[1], true);
   return true;
 }
-/* o que se paga: quantos imóveis, o QR do valor certo e o pedido de liberação.
+/* O cartão do Pix (escuro e dourado, o mesmo desenho do cartão de preço da página de vendas).
    base = quantos imóveis o painel já tem liberados (0 se ainda não pagou nada).
    O mínimo é o que o painel já tem além da base: quem tem 3 imóveis não libera só 1 e fica travado de novo. */
 const minimoPagar = base => Math.max(1, S.imoveis.length - base);
-function corpoPagar(base, emFolha = false) {
+function contaPagar(base) {
   const minimo = minimoPagar(base), muitos = minimo > 10; // os Pix prontos vão até 10: acima disso, paga o total pela chave
-  const q = muitos ? minimo : Math.min(10, Math.max(minimo, ui.qtd || 1)), total = base + q, valor = PIX.preco * q;
-  const whats = txt => `https://wa.me/${PIX.whats}?text=${encodeURIComponent(txt)}`;
-  const msg = base ? `Olá! Fiz o Pix do Chave: ${din0(valor)} para passar de ${plurImoveis(base)} para ${plurImoveis(total)}. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`
-    : `Olá! Fiz o Pix do Chave: ${din0(valor)} por ${plurImoveis(q)}. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`;
-  const chips = [...Array(10)].map((_, i) => i + 1).filter(k => k >= minimo).map(k => `<button type="button" class="chip-b" aria-pressed="${k === q}" data-a="lic-qtd" data-q="${k}">${k}</button>`).join('');
-  const rotulo = base ? `Passa de ${plurImoveis(base)} para ${plurImoveis(total)}. Total` : muitos ? `${plurImoveis(q)}. Total, uma vez só` : 'Total, uma vez só';
+  const q = muitos ? minimo : Math.min(10, Math.max(minimo, ui.qtd || 1));
+  return { base, minimo, muitos, q, total: base + q, valor: PIX.preco * q };
+}
+const whatsPix = txt => `https://wa.me/${PIX.whats}?text=${encodeURIComponent(txt)}`;
+const msgComprovante = c => (c.base ? `Olá! Fiz o Pix do Chave: ${din0(c.valor)} para passar de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`
+  : `Olá! Fiz o Pix do Chave: ${din0(c.valor)} por ${plurImoveis(c.q)}. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`);
+/* a caixa da conta: − quantidade + e o total em destaque */
+function pgConta(c) {
+  const mexe = c.muitos ? `<p class="pg-fixo">${c.q}</p>` : `<span class="mexe" role="group" aria-labelledby="pg-r">
+        <button type="button" data-a="lic-qtd" data-dir="-" data-q="${c.q - 1}" aria-label="Um imóvel a menos" ${c.q <= c.minimo ? 'disabled' : ''}>−</button>
+        <output aria-live="polite">${c.q}</output>
+        <button type="button" data-a="lic-qtd" data-dir="+" data-q="${c.q + 1}" aria-label="Um imóvel a mais" ${c.q >= 10 ? 'disabled' : ''}>+</button>
+      </span>`;
+  const nota = c.base ? `Passa de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}.`
+    : c.muitos ? 'Acima de 10 imóveis, o Pix vai pela chave aleatória, no valor total.'
+    : c.q >= 10 ? `Tem mais de 10 imóveis? <a class="link" href="${whatsPix('Olá! Tenho mais de 10 imóveis e quero o Chave. O número do meu painel é ' + fmtPid(S.pid) + '.')}" target="_blank" rel="noopener">Chame no WhatsApp</a>.` : '';
+  return `<div class="pg-conta">
+      <p class="pg-conta-r" id="pg-r">${c.muitos ? 'Imóveis neste painel' : c.base ? 'Quantos imóveis a mais?' : 'Quantos imóveis você tem?'}</p>
+      <div class="pg-conta-l">${mexe}<p class="trava-valor"><span>${c.base ? `${plurImoveis(c.q)} a mais` : plurImoveis(c.q)}</span><b${c.valor >= 1000 ? ' class="longo"' : ''}>${din0(c.valor)}</b></p></div>
+      ${nota ? `<p class="pg-nota">${nota}</p>` : ''}
+    </div>`;
+}
+/* o Pix do valor certo: QR, copia e cola e a chave */
+function pgPix(c) {
   const chave = `<span>${esc(PIX.chave)}</span><br><button class="btn-mini" type="button" data-a="lic-chave">${ic('copiar')}Copiar a chave</button>`;
-  return `${muitos ? '' : `<fieldset class="campo trava-qtd"><legend>${base ? 'Quantos imóveis a mais?' : 'Quantos imóveis você tem?'}</legend><div class="chips">${chips}</div></fieldset>`}
-    <p class="trava-valor"><span>${rotulo}</span><b>${din0(valor)}</b></p>
-    ${muitos ? `<p class="trava-chave">Faça o Pix de ${din0(valor)} com a chave aleatória<br>${chave}</p>`
-      : `<img class="trava-qr" src="pix-${q}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(valor)}">
-    <button class="btn largo" type="button" data-a="lic-pix" data-pix="${q}">${ic('copiar')}Copiar o Pix copia e cola</button>
-    <p class="trava-chave">Ou faça o Pix de ${din0(valor)} com a chave aleatória<br>${chave}</p>`}
+  return `<div class="pg-pix">${c.muitos ? `<p class="trava-chave">Faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p>`
+    : `<img class="trava-qr" src="pix-${c.q}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(c.valor)}">
+      <button class="btn btn-ouro largo" type="button" data-a="lic-pix" data-pix="${c.q}">${ic('copiar')}Copiar o Pix copia e cola</button>
+      <p class="trava-chave">Ou faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p>`}</div>`;
+}
+function corpoPagar(base, emFolha = false) {
+  const c = contaPagar(base);
+  return `<div class="pg-corpo" data-base="${base}">
+    ${pgConta(c)}
+    ${pgPix(c)}
     <div class="trava-num"><span>Número do seu painel</span><b>${fmtPid(S.pid)}</b></div>
-    <a class="btn btn-sec largo" href="${whats(msg)}" target="_blank" rel="noopener">${ic('balao')}Já paguei: mandar o comprovante</a>
-    ${muitos ? '' : `<p class="dica">Mais de 10 imóveis? <a class="link" href="${whats('Olá! Tenho mais de 10 imóveis e quero o Chave. O número do meu painel é ' + fmtPid(S.pid) + '.')}" target="_blank" rel="noopener">Chame no WhatsApp</a>.</p>`}
+    <a class="btn btn-sec largo pg-comprovante" href="${whatsPix(msgComprovante(c))}" target="_blank" rel="noopener">${ic('balao')}Já paguei: mandar o comprovante</a>
     ${emFolha ? '<div class="trava-form">' : '<form class="trava-form" data-form="liberar" novalidate>'}
       <label class="campo"><span>Recebeu o código de liberação?</span><textarea name="codigo" rows="3" class="codigo-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cole aqui o código ou a mensagem inteira"></textarea></label>
       <p class="dica erro" id="trava-erro" role="alert" hidden></p>
       <button class="btn largo" type="submit">${ic('cadeado')}Liberar</button>
-    ${emFolha ? '</div>' : '</form>'}`;
+    ${emFolha ? '</div>' : '</form>'}
+  </div>`;
 }
+/* mudou a quantidade: troca só a conta, o QR e o pedido de comprovante. O que a pessoa já colou no campo do código fica. */
+function repintarPagar(raiz, dir) {
+  const c = contaPagar(Number(raiz.dataset.base) || 0);
+  raiz.querySelector('.pg-conta').outerHTML = pgConta(c);
+  raiz.querySelector('.pg-pix').outerHTML = pgPix(c);
+  raiz.querySelector('.pg-comprovante').href = whatsPix(msgComprovante(c));
+  (raiz.querySelector(`.mexe [data-dir="${dir}"]:not(:disabled)`) || raiz.querySelector('.mexe button:not(:disabled)'))?.focus({ preventScroll: true });
+  raiz.querySelector('.trava-valor b')?.classList.add('pula');
+}
+const precoPagar = mais => `<p class="pg-preco"><b>R$&nbsp;${PIX.preco}</b> <span>${mais ? 'por imóvel a mais' : 'por imóvel'}</span></p>`;
 function viewTrava() {
   const mais = liberado() && excedeu(), base = mais ? LIC.n : 0;
-  return `<div class="trava-caixa">
-    <svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>
-    <h2 id="trava-t" tabindex="-1">${mais ? 'Libere mais imóveis' : 'Libere o seu painel'}</h2>
-    <p class="calmo">${mais ? `A liberação deste painel cobre ${plurImoveis(LIC.n)} e ele tem ${S.imoveis.length}. Cada imóvel a mais custa <b>R$ ${PIX.preco}</b>, uma vez só.` : `<b>R$ ${PIX.preco} por imóvel</b>, em um Pix só. Assim que o pagamento for confirmado, o painel é todo seu.${S.imoveis.length > 1 ? ` Este painel já tem ${S.imoveis.length} imóveis.` : ''}`}</p>
+  return `<div class="trava-caixa pg">
+    <div class="pg-topo"><svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg><h2 class="pg-olho" id="trava-t" tabindex="-1">${mais ? 'Libere mais imóveis' : 'Libere o seu painel'}</h2></div>
+    ${precoPagar(mais)}
+    <p class="pg-sub">${mais ? `A liberação deste painel cobre ${plurImoveis(LIC.n)} e ele tem ${S.imoveis.length}. Você paga só a diferença, em um Pix.` : `Em um Pix só. Assim que o pagamento for confirmado, o painel é todo seu.${S.imoveis.length > 1 ? ` Este painel já tem ${S.imoveis.length} imóveis.` : ''}`}</p>
+    ${mais ? '' : `<ul class="pg-lista"><li>${ic('check')}Calendário, financeiro, tarefas e mensagens: tudo incluído.</li><li>${ic('check')}A liberação chega pelo WhatsApp, depois do comprovante.</li></ul>`}
     ${corpoPagar(base)}
     <div class="trava-pe">${S.imoveis.length ? `<button class="btn-mini" type="button" data-a="backup">${ic('baixar')}Baixar backup</button>` : ''}<button class="btn-mini" type="button" data-a="carregar-exemplo">Voltar ao exemplo</button><button class="btn-mini" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button></div>
   </div>`;
@@ -1554,7 +1587,12 @@ function viewTrava() {
 const abrirMais = () => { ui.qtd = 1; folhaMais(); };
 function folhaMais() {
   const n = LIC.n;
-  folha('Libere mais imóveis', `<p class="calmo">O seu painel está liberado para <b>${plurImoveis(n)}</b>, e você já usa ${S.imoveis.length}. Cada imóvel a mais custa <b>R$ ${PIX.preco}</b>, uma vez só.</p>${corpoPagar(n, true)}`, { attrs: 'data-form="liberar"', refazer: folhaMais, rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Agora não</button></footer>` });
+  folha('Libere mais imóveis', `<div class="pg pg-cartao">
+      <p class="pg-olho">Mais imóveis</p>
+      ${precoPagar(true)}
+      <p class="pg-sub">O seu painel está liberado para ${plurImoveis(n)}, e você já usa ${S.imoveis.length}. Você paga só a diferença, em um Pix.</p>
+      ${corpoPagar(n, true)}
+    </div>`, { attrs: 'data-form="liberar"', refazer: folhaMais, rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Agora não</button></footer>` });
 }
 function mostrarTrava(on) {
   let el = $('#trava');
@@ -2482,12 +2520,7 @@ const ACOES = {
 
   backup: () => { baixar(`painel-backup-${hoje()}.json`, JSON.stringify(S, null, 1), 'application/json'); toast('Backup baixado. Guarde o arquivo num lugar seguro.'); },
   'lic-pix': b => { const c = PIX.copia[Number(b.dataset.pix)]; if (c) copiar(c, 'Pix copiado. Cole no app do seu banco, em Pix copia e cola.'); }, // o botão leva a quantidade que está na tela
-  'lic-qtd': b => {
-    ui.qtd = Number(b.dataset.q) || 1;
-    if (dlg.open && folhaAtual) { refazerFolha(); return; }
-    const el = $('#trava'); if (!el) return;
-    const texto = $('#trava [name="codigo"]')?.value || ''; el.innerHTML = viewTrava(); const ta = $('#trava [name="codigo"]'); if (ta) ta.value = texto;
-  },
+  'lic-qtd': b => { const raiz = b.closest('.pg-corpo'); if (!raiz) return; ui.qtd = Number(b.dataset.q) || 1; repintarPagar(raiz, b.dataset.dir || '+'); },
   'lic-chave': () => copiar(PIX.chave, 'Chave Pix copiada'),
   'mais-imoveis': abrirMais,
   'lic-copiar': b => copiar(b.dataset.cod, 'Código copiado'),
