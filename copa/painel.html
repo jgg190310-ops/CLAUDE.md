@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel da Copa das Torcidas</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="painel.css">
+</head>
+<body>
+<header class="topo">
+  <h1>Copa das Torcidas <span>painel</span></h1>
+  <span class="pilula" id="p-servidor">Ligando…</span>
+</header>
+
+<div class="sem-servidor" id="sem-servidor" hidden>
+  <h2>O painel funciona pelo servidor da copa</h2>
+  <p>No computador da live, abra a pasta <b>copa</b> e dê dois cliques em <b>iniciar.bat</b> (Windows) ou rode <code>npm start</code> dentro de <code>copa/servidor</code>. Depois abra <b>http://localhost:3000/painel</b>.</p>
+  <p><a href="index.html">Ver a demonstração do placar</a></p>
+</div>
+
+<div class="senha" id="senha" hidden>
+  <form id="senha-form">
+    <label for="senha-campo">Senha do painel</label>
+    <div class="linha"><input id="senha-campo" type="password" autocomplete="current-password"><button class="b primario">Entrar</button></div>
+  </form>
+</div>
+
+<main class="grade" id="tudo" hidden>
+  <div class="coluna">
+
+    <section class="cartao">
+      <h2>1. Conectar à sua live</h2>
+      <form class="linha" id="tk-form">
+        <label class="some" for="tk-usuario">Seu @ do TikTok</label>
+        <input id="tk-usuario" placeholder="@seu_usuario" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button class="b primario" id="tk-ligar">Conectar</button>
+        <button class="b" type="button" id="tk-desligar">Desconectar</button>
+      </form>
+      <p class="estado" id="tk-estado" data-e="desligado">Desconectado.</p>
+      <details>
+        <summary>Se o TikTok recusar a conexão</summary>
+        <p class="nota">A conexão usa um serviço gratuito (Euler Stream) que às vezes limita o número de tentativas. Se isso acontecer, crie uma chave grátis em eulerstream.com, cole aqui e conecte de novo.</p>
+        <div class="linha"><label class="some" for="tk-chave">Chave Euler Stream</label><input id="tk-chave" placeholder="chave (opcional)" autocomplete="off" spellcheck="false"><span class="nota" id="tk-temchave"></span></div>
+      </details>
+    </section>
+
+    <section class="cartao">
+      <h2>2. A copa agora</h2>
+      <div class="agora">
+        <div><small>Fase</small><b id="a-fase">—</b></div>
+        <div><small>Tempo</small><b id="a-tempo" class="num">--:--</b></div>
+        <div><small>Copa</small><b id="a-copa" class="num">—</b></div>
+        <div><small>Torcedores</small><b id="a-torc" class="num">0</b></div>
+      </div>
+      <div class="botoes">
+        <button class="b primario" id="b-iniciar">Começar copa</button>
+        <button class="b primario" id="b-sortear">Sortear agora</button>
+        <button class="b" id="b-pausar">Pausar</button>
+        <button class="b" id="b-avancar">Pular para a próxima fase</button>
+        <button class="b" id="b-mais">+30 s</button>
+        <button class="b" id="b-menos">−30 s</button>
+        <button class="b perigo" id="b-encerrar">Encerrar copa</button>
+      </div>
+      <div id="a-jogos" class="jogos"></div>
+    </section>
+
+    <section class="cartao">
+      <h2>3. Configurar</h2>
+      <form id="cfg" class="campos">
+        <label class="largo" for="f-titulo">Nome da copa<input id="f-titulo" maxlength="36"></label>
+        <label for="f-tamanho">Times na copa<select id="f-tamanho"><option value="4">4</option><option value="8">8</option><option value="16">16</option><option value="32">32</option></select></label>
+        <label for="f-insc">Inscrição pelo chat (s)<input id="f-insc" type="number" min="0" max="900" inputmode="numeric"><small>0 = sorteia direto</small></label>
+        <label for="f-jogo">Cada fase (s)<input id="f-jogo" type="number" min="10" max="3600" inputmode="numeric"></label>
+        <label for="f-final">Final (s)<input id="f-final" type="number" min="10" max="3600" inputmode="numeric"></label>
+        <label for="f-prorr">Gol de ouro (s)<input id="f-prorr" type="number" min="0" max="600" inputmode="numeric"><small>0 = empate vai aos pênaltis</small></label>
+        <label for="f-pontos">Quanto vale<select id="f-pontos"><option value="moedas">Presente caro vale mais (1 moeda = 1 gol)</option><option value="presente">Todo presente vale 1 gol</option></select></label>
+        <label for="f-curtidas">Curtidas por gol<input id="f-curtidas" type="number" min="0" max="100000" inputmode="numeric"><small>0 = curtida não vale</small></label>
+        <label for="f-ranking">Ranking de doadores por<select id="f-ranking"><option value="moedas">Moedas doadas</option><option value="gols">Gols marcados</option></select></label>
+        <label class="marca" for="f-bonus"><input id="f-bonus" type="checkbox"> Bônus do presente grande: 100+ moedas vale 1,5× e 1000+ vale 2×</label>
+        <label class="marca" for="f-auto"><input id="f-auto" type="checkbox"> Começar outra copa sozinho quando acabar</label>
+        <fieldset class="largo">
+          <legend>Presente de cada time <small>(fica ao lado do escudo; quem manda marca gol para aquele time)</small></legend>
+          <div class="linha">
+            <label class="marca" for="f-mimo"><input id="f-mimo" type="checkbox"> Dar um presente para cada time</label>
+            <label class="curto" for="f-preco">Preço (moedas)<input id="f-preco" type="number" min="1" max="1000" inputmode="numeric"></label>
+          </div>
+          <p class="nota" id="fila-fonte"></p>
+          <div class="fichas" id="fila"></div>
+          <p class="nota">Clique num presente para tirá-lo da distribuição (por exemplo, um que aparece com cadeado para quem assiste). Os times recebem os presentes nessa ordem.</p>
+        </fieldset>
+        <fieldset class="largo">
+          <legend>Ligas que participam</legend>
+          <div class="fichas" id="f-ligas"></div>
+        </fieldset>
+        <fieldset class="largo">
+          <legend>Times com vaga garantida <small>(os outros entram pelo chat ou por sorteio)</small></legend>
+          <div class="fichas" id="f-fixos"></div>
+          <label class="some" for="f-busca">Procurar time</label>
+          <input id="f-busca" placeholder="Procurar time para garantir a vaga…" autocomplete="off">
+          <div class="fichas achados" id="f-achados"></div>
+        </fieldset>
+        <div class="largo linha"><button class="b primario">Salvar configuração</button><span class="nota" id="cfg-aviso">Tamanho, ligas e vagas valem a partir da próxima copa.</span></div>
+      </form>
+    </section>
+
+    <section class="cartao">
+      <h2>4. Testar sem estar ao vivo</h2>
+      <div class="botoes">
+        <button class="b" id="b-simular">Ligar torcida de mentira</button>
+      </div>
+      <p class="nota">A torcida de mentira escolhe times e manda presentes sozinha. Desligue antes de entrar ao vivo.</p>
+      <form class="linha" id="teste">
+        <label class="some" for="t-time">Time</label><select id="t-time"></select>
+        <label class="some" for="t-qtd">Quantos presentes</label><input id="t-qtd" type="number" value="1" min="1" max="999" inputmode="numeric">
+        <button class="b">Mandar o presente do time</button>
+        <button class="b" type="button" id="t-grande">Mandar presente de 100 moedas</button>
+      </form>
+    </section>
+
+    <section class="cartao">
+      <h2>5. Colocar na live</h2>
+      <ol class="passos">
+        <li>No TikTok LIVE Studio (ou no OBS), adicione uma fonte de <b>link / navegador</b>.</li>
+        <li>Cole o endereço do placar: <span class="linha"><input id="l-placar" readonly><button class="b" id="l-copiar" type="button">Copiar</button></span></li>
+        <li>Tamanho da fonte: <b>1080 × 1920</b> (tela em pé, ocupando tudo).</li>
+        <li>Volte aqui, conecte o seu @ e clique em <b>Começar copa</b>.</li>
+      </ol>
+      <p class="nota" id="l-rede"></p>
+    </section>
+
+    <section class="cartao">
+      <h2>Títulos e ranking</h2>
+      <div id="titulos" class="fichas"></div>
+      <div class="botoes">
+        <button class="b perigo" id="b-zt">Zerar títulos</button>
+        <button class="b perigo" id="b-zr">Zerar ranking de doadores</button>
+      </div>
+    </section>
+  </div>
+
+  <aside class="lateral">
+    <div class="previa"><iframe id="previa" title="Prévia do placar" loading="lazy"></iframe></div>
+    <p class="nota">Prévia do placar.</p>
+  </aside>
+</main>
+
+<!--COPA_CONFIG-->
+<script src="js/times.js"></script>
+<script src="js/presentes.js"></script>
+<script src="js/motor.js"></script>
+<script src="js/escudos.js"></script>
+<script src="js/painel.js"></script>
+</body>
+</html>
