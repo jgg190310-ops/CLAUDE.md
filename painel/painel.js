@@ -2075,7 +2075,7 @@ function previaICS(f) {
 /* ---------- nuvem: telas ---------- */
 function blocoNuvem() {
   if (!nuvem) {
-    return bloco('Nuvem e outros aparelhos', `<p class="calmo">Hoje tudo fica só neste aparelho. Ligue a nuvem para usar o painel no celular e no computador ao mesmo tempo, ganhar o link que fecha as datas no Airbnb e no Booking e receber o resumo do dia escrito pela IA.</p>
+    return bloco('Nuvem e outros aparelhos', `<p class="calmo">Hoje tudo fica só neste aparelho. Ligue a nuvem para usar o painel no celular e no computador ao mesmo tempo${infoServidor?.ia ? ', ganhar o link que fecha as datas no Airbnb e no Booking e receber o resumo do dia escrito pela IA' : ' e ganhar o link que fecha as datas no Airbnb e no Booking'}.</p>
       <p class="nota-ic">${ic('cadeado')}<span>Os dados vão cifrados com um código que só você tem. Nem quem cuida do servidor consegue ler.</span></p>
       <div class="botoes">${S.exemplo ? '' : `<button class="btn" type="button" data-a="criar-conta">${ic('nuvem')}Ligar a nuvem</button>`}<button class="btn btn-sec" type="button" data-a="entrar-conta">${ic('chave')}Já tenho um código</button></div>
       ${S.exemplo ? '<p class="dica">Para ligar a nuvem com os seus dados, toque antes em Começar do zero.</p>' : ''}`);
