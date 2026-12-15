@@ -2,8 +2,12 @@
 
 O painel funciona sozinho no aparelho. Este servidor (um Cloudflare Worker) acrescenta três coisas:
 
-- **Nuvem:** o mesmo painel no celular e no computador. Os dados vão **cifrados** com o código
-  da conta, que só existe nos seus aparelhos. O servidor guarda um embrulho que ele não consegue abrir.
+- **Conta:** o mesmo painel no celular e no computador, entrando com e-mail e senha. Os dados vão
+  **cifrados** com a senha, no próprio aparelho. O servidor não recebe o e-mail nem a senha: guarda um
+  número calculado a partir do e-mail e um embrulho que ele não consegue abrir. Por isso a senha não
+  tem como ser recuperada por e-mail; quem esquece troca em um aparelho que ainda esteja na conta.
+  Com a senha errada 10 vezes em 15 minutos, a conta descansa até a janela acabar, e só os aparelhos
+  que já tinham entrado seguem sincronizando. (As contas antigas, do código de 20 letras, continuam valendo.)
 - **Calendários automáticos:** busca o calendário do Airbnb e do Booking a cada 30 minutos e
   publica um link com os dias ocupados (sem nomes nem valores) para colar nas plataformas.
 - **Resumo com IA:** o resumo do dia e até três sugestões no Início, escritos pelo Claude
@@ -45,8 +49,8 @@ na branch principal é publicada sozinha.
 Pelo terminal, se preferir (precisa do Node 22): dentro de `painel/servidor/`, rode `npm install`,
 `npx wrangler login`, `npx wrangler deploy` e `npx wrangler secret put ANTHROPIC_API_KEY`.
 
-Pronto. No painel: **Ajustes → Nuvem e outros aparelhos → Ligar a nuvem**. Guarde o código que
-aparece e use ele para entrar no outro aparelho.
+Pronto. No painel: **Ajustes → Sua conta → Criar conta**. No outro aparelho, toque em
+**Já tenho conta** e entre com o mesmo e-mail e a mesma senha.
 
 ## Bom saber
 

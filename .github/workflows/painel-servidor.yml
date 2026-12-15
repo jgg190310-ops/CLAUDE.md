@@ -1,7 +1,8 @@
 name: Servidor do painel (Cloudflare)
 
-# Coloca no ar o painel/servidor (nuvem, calendários e IA do painel do imóvel) na Cloudflare.
+# Coloca no ar o painel/servidor (contas, calendários e IA do painel do imóvel) na Cloudflare.
 # Roda sozinho quando o servidor muda, ou à mão em Actions → "Servidor do painel" → Run workflow.
+# No fim, confere o servidor que ficou no ar: o /ping e o caminho inteiro de uma conta de teste, apagada em seguida.
 # As chaves ficam nos secrets do repositório (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   token da Cloudflare com o modelo "Edit Cloudflare Workers" (obrigatório)
 #   ANTHROPIC_API_KEY      chave da API da Anthropic, para o resumo com IA (sem ela, o resto funciona)
@@ -90,6 +91,7 @@ jobs:
           resp=$(curl -sS "$url/ping" || true)
           echo "Endereço: $url"
           echo "Resposta: $resp"
+          echo "::notice::Servidor no ar em $url: $resp"
           {
             echo "### Servidor do painel"
             echo "Endereço: $url"
@@ -99,3 +101,15 @@ jobs:
             https://painel-servidor.jgg190310.workers.dev) ;;
             *) echo "::warning::O endereço ficou $url. O painel procura https://painel-servidor.jgg190310.workers.dev: troque SERVIDOR_PADRAO em painel/painel.js." ;;
           esac
+
+      # cria uma conta de teste com número sorteado, erra a senha, troca a senha, confere o descanso por tentativas e apaga a conta
+      - name: Testa a conta no servidor que ficou no ar
+        if: steps.chaves.outputs.pronto == 'sim'
+        working-directory: painel/servidor
+        run: |
+          set -o pipefail
+          url=$(grep -o 'https://[a-z0-9.-]*workers\.dev' "$RUNNER_TEMP/deploy.log" | head -1 || true)
+          [ -n "$url" ] || url="https://painel-servidor.jgg190310.workers.dev"
+          node teste-conta.mjs "$url" "https://painelchave.com.br" 2>&1 | tee "$RUNNER_TEMP/conta.log"
+          echo "::notice::$(tail -1 "$RUNNER_TEMP/conta.log")"
+          echo "Conta: $(tail -1 "$RUNNER_TEMP/conta.log")" >> "$GITHUB_STEP_SUMMARY"

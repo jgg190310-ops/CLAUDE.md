@@ -23,6 +23,8 @@
  *   GET    /cofre/:id?desde=N        header x-cofre-auth
  *   PUT    /cofre/:id                { base, dados }            header x-cofre-auth
  *   DELETE /cofre/:id                                           header x-cofre-auth
+ *   PUT    /cofre/:id/senha          { nova, base, dados }      header x-cofre-auth (a senha atual); troca a senha da conta
+ *   (em todos os de conta, o header x-cofre-aparelho diz qual aparelho é: os conhecidos seguem entrando com a conta em descanso)
  *   PUT    /cofre/:id/agendas        { agendas: { token: { nome, eventos: [[entrada, saida, canal]] } } }
  *   GET    /agenda/:token.ics?sem=airbnb|booking
  *   GET    /ics?url=https://...
@@ -42,6 +44,8 @@ const MODELO = 'claude-opus-5-5';
 const PEDACO = 100 * 1024;           // os dados cifrados são guardados em pedaços
 const MAX_DADOS = 3 * 1024 * 1024;   // limite de uma conta
 const MAX_ICS = 2 * 1024 * 1024;
+// conta com e-mail e senha: senha errada 10 vezes em 15 minutos e a conta descansa até a janela acabar (adivinhar a senha não rende)
+const TRAVA_N = 10, TRAVA_MS = 15 * 60 * 1000, MAX_APARELHOS = 40;
 const HOSTS_ICS = [
   'airbnb.com', 'airbnb.com.br', 'airbnb.pt', 'booking.com', 'vrbo.com', 'homeaway.com', 'expedia.com',
   'hotels.com', 'tripadvisor.com', 'google.com', 'googleusercontent.com', 'icloud.com', 'outlook.com',
@@ -59,12 +63,25 @@ const ehId = s => /^[a-f0-9]{32}$/.test(s || '');
 const ehToken = s => /^[A-Za-z0-9_-]{16,64}$/.test(s || '');
 const ehData = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 
+/* a conta não deixou entrar: não existe (404), descansando por senha errada (429, com "trava") ou senha errada (403) */
+const recusa = s => (s === 'nova' ? { status: 404 } : s === 'bloqueada' ? { status: 429, trava: true } : { status: 403 });
+
 /* ---------- Durable Object: cada conta, cada agenda e o contador geral são uma instância ---------- */
 export class Cofre extends DurableObject {
-  async _situacao(auth) {
-    const h = await this.ctx.storage.get('auth');
+  /* A senha (ou o código) confere? Com a senha errada 10 vezes em 15 minutos, a conta descansa: quem está chutando não entra
+     nem acertando, senão o descanso não seguraria nada. Cada aparelho que entra com a senha certa fica conhecido (por um
+     número sorteado nele) e segue sincronizando durante o descanso, para ninguém travar a conta dos outros de propósito.
+     O contador não zera quando alguém acerta: a janela é que acaba sozinha. */
+  async _situacao(auth, ap) {
+    const m = await this.ctx.storage.get(['auth', 'falhas', 'aparelhos']);
+    const h = m.get('auth');
     if (!h) return 'nova';
-    return h === await sha(auth) ? 'ok' : 'negada';
+    const f = m.get('falhas') || { n: 0, desde: 0 }, aps = m.get('aparelhos') || [], agora = Date.now();
+    const naJanela = agora - f.desde < TRAVA_MS, certo = h === await sha(auth), conhecido = ehToken(ap) && aps.includes(ap);
+    if (naJanela && f.n >= TRAVA_N) return certo && conhecido ? 'ok' : 'bloqueada';
+    if (!certo) { await this.ctx.storage.put('falhas', naJanela ? { n: f.n + 1, desde: f.desde } : { n: 1, desde: agora }); return 'negada'; }
+    if (ehToken(ap) && !conhecido) await this.ctx.storage.put('aparelhos', [...aps, ap].slice(-MAX_APARELHOS));
+    return 'ok';
   }
   async _lerDados() {
     const n = (await this.ctx.storage.get('pedacos')) || 0;
@@ -75,17 +92,17 @@ export class Cofre extends DurableObject {
   }
 
   /* conta */
-  async ler(auth, desde) {
-    const s = await this._situacao(auth);
-    if (s === 'nova') return { status: 404 };
-    if (s === 'negada') return { status: 403 };
+  async ler(auth, desde, ap) {
+    const s = await this._situacao(auth, ap);
+    if (s !== 'ok') return recusa(s);
     const versao = (await this.ctx.storage.get('versao')) || 0;
     if (desde && Number(desde) === versao) return { status: 200, versao, igual: true };
     return { status: 200, versao, dados: await this._lerDados(), atualizado: (await this.ctx.storage.get('atualizado')) || 0 };
   }
-  async gravar(auth, base, dados) {
-    const s = await this._situacao(auth);
-    if (s === 'negada') return { status: 403 };
+  /* novaAuth: troca de senha. Os dados chegam cifrados já com a senha nova, e a conta passa a conferir por ela, tudo de uma vez. */
+  async gravar(auth, base, dados, ap, novaAuth) {
+    const s = await this._situacao(auth, ap);
+    if (s !== 'ok' && (s !== 'nova' || novaAuth)) return recusa(s);
     const versao = (await this.ctx.storage.get('versao')) || 0;
     if (Number(base) !== versao) return { status: 409, versao, dados: await this._lerDados() };
     const pedacos = [];
@@ -93,29 +110,29 @@ export class Cofre extends DurableObject {
     const antes = (await this.ctx.storage.get('pedacos')) || 0;
     const novo = { versao: versao + 1, pedacos: pedacos.length, atualizado: Date.now() };
     pedacos.forEach((p, i) => { novo[`dados:${i}`] = p; });
-    if (s === 'nova') { novo.auth = await sha(auth); novo.criado = Date.now(); }
+    if (s === 'nova') { novo.auth = await sha(auth); novo.criado = Date.now(); novo.aparelhos = ehToken(ap) ? [ap] : []; }
+    if (novaAuth) { novo.auth = await sha(novaAuth); novo.aparelhos = ehToken(ap) ? [ap] : []; } // os outros aparelhos entram de novo, com a senha nova
     await this.ctx.storage.put(novo);
     if (antes > pedacos.length) await this.ctx.storage.delete([...Array(antes - pedacos.length)].map((_, i) => `dados:${pedacos.length + i}`));
     return { status: 200, versao: versao + 1 };
   }
-  async apagar(auth) {
-    const s = await this._situacao(auth);
-    if (s === 'nova') return { status: 404, agendas: [] };
-    if (s === 'negada') return { status: 403, agendas: [] };
+  async apagar(auth, ap) {
+    const s = await this._situacao(auth, ap);
+    if (s !== 'ok') return { ...recusa(s), agendas: [] };
     const agendas = (await this.ctx.storage.get('agendas')) || [];
     await this.ctx.storage.deleteAll();
     return { status: 200, agendas };
   }
-  async trocarAgendas(auth, tokens) {
-    const s = await this._situacao(auth);
-    if (s !== 'ok') return { status: s === 'nova' ? 404 : 403 };
+  async trocarAgendas(auth, tokens, ap) {
+    const s = await this._situacao(auth, ap);
+    if (s !== 'ok') return recusa(s);
     const antes = (await this.ctx.storage.get('agendas')) || [];
     await this.ctx.storage.put('agendas', tokens);
     return { status: 200, sairam: antes.filter(t => !tokens.includes(t)) };
   }
-  async usarIA(auth, limite) {
-    const s = await this._situacao(auth);
-    if (s !== 'ok') return { status: s === 'nova' ? 404 : 403 };
+  async usarIA(auth, limite, ap) {
+    const s = await this._situacao(auth, ap);
+    if (s !== 'ok') return recusa(s);
     const chave = `ia:${hoje()}`, n = ((await this.ctx.storage.get(chave)) || 0) + 1;
     if (n > limite) return { status: 429 };
     await this.ctx.storage.put(chave, n);
@@ -177,6 +194,8 @@ export class Cofre extends DurableObject {
 }
 
 const instancia = (env, nome) => env.COFRES.get(env.COFRES.idFromName(nome));
+const MUITAS = 'Muitas tentativas com a senha errada. Espere 15 minutos e tente de novo.';
+const NAO_CONFERE = 'O código ou a senha desta conta não confere.';
 
 /* ---------- respostas ---------- */
 function origemOk(req, env) {
@@ -189,7 +208,7 @@ function cors(req, env) {
   return o ? {
     'access-control-allow-origin': o,
     'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS',
-    'access-control-allow-headers': 'content-type, x-cofre-id, x-cofre-auth',
+    'access-control-allow-headers': 'content-type, x-cofre-id, x-cofre-auth, x-cofre-aparelho',
     'access-control-max-age': '86400',
     vary: 'origin',
   } : { vary: 'origin' };
@@ -506,31 +525,44 @@ async function rota(req, env) {
 
   if (p === '/ia' && m === 'POST') {
     if (!env.ANTHROPIC_API_KEY) throw new Falha(503, 'A IA ainda não foi ligada neste servidor.');
-    const id = req.headers.get('x-cofre-id'), auth = req.headers.get('x-cofre-auth') || '';
+    const id = req.headers.get('x-cofre-id'), auth = req.headers.get('x-cofre-auth') || '', ap = req.headers.get('x-cofre-aparelho') || '';
     if (!ehId(id) || !auth) throw new Falha(401, 'Ligue a conta na nuvem para usar a IA.');
     const { fatos } = await corpoJSON(req, 60 * 1024);
     if (!fatos || typeof fatos !== 'object') throw new Falha(400, 'Faltaram os fatos do dia.');
-    const uso = await instancia(env, `cofre:${id}`).usarIA(auth, Number(env.IA_LIMITE_CONTA) || 12);
+    const uso = await instancia(env, `cofre:${id}`).usarIA(auth, Number(env.IA_LIMITE_CONTA) || 12, ap);
     if (uso.status === 404) throw new Falha(401, 'Essa conta não existe mais na nuvem.');
-    if (uso.status === 403) throw new Falha(403, 'O código desta conta não confere.');
+    if (uso.status === 403) throw new Falha(403, NAO_CONFERE);
+    if (uso.trava) throw new Falha(429, MUITAS);
     if (uso.status === 429) throw new Falha(429, 'A IA já escreveu bastante hoje para esta conta. Amanhã tem mais.');
     const livre = await instancia(env, 'geral').contar(`ia:${hoje()}`, Number(env.IA_LIMITE_DIA) || 60);
     if (!livre) throw new Falha(429, 'A IA chegou ao limite do dia no servidor. Amanhã volta.');
     return json(req, env, await pedirIA(env, fatos));
   }
 
-  const cf = /^\/cofre\/([a-f0-9]{32})(\/agendas)?$/.exec(p);
+  const cf = /^\/cofre\/([a-f0-9]{32})(\/agendas|\/senha)?$/.exec(p);
   if (cf) {
-    const id = cf[1], auth = req.headers.get('x-cofre-auth') || '';
+    const id = cf[1], auth = req.headers.get('x-cofre-auth') || '', ap = req.headers.get('x-cofre-aparelho') || '';
     if (auth.length < 20) throw new Falha(401, 'Falta o código da conta.');
     const cofre = instancia(env, `cofre:${id}`);
+
+    if (cf[2] === '/senha') { // troca de senha, a partir de um aparelho que ainda está na conta
+      if (m !== 'PUT') throw new Falha(405, 'Método não aceito.');
+      const { nova, base, dados } = await corpoJSON(req, MAX_DADOS + 1024);
+      if (typeof nova !== 'string' || nova.length < 20 || nova.length > 200 || typeof dados !== 'string' || !dados || dados.length > MAX_DADOS) throw new Falha(400, 'Dados em formato errado.');
+      const r = await cofre.gravar(auth, Number(base) || 0, dados, ap, nova);
+      if (r.status === 404) throw new Falha(404, 'Conta não encontrada.');
+      if (r.status === 403) throw new Falha(403, NAO_CONFERE);
+      if (r.status === 429) throw new Falha(429, MUITAS);
+      if (r.status === 409) return json(req, env, { conflito: true, versao: r.versao }, 409);
+      return json(req, env, { versao: r.versao });
+    }
 
     if (cf[2]) {
       if (m !== 'PUT') throw new Falha(405, 'Método não aceito.');
       const { agendas } = await corpoJSON(req, 512 * 1024);
       const lista = Object.entries(agendas && typeof agendas === 'object' ? agendas : {}).filter(([t]) => ehToken(t)).slice(0, 30);
-      const r = await cofre.trocarAgendas(auth, lista.map(([t]) => t));
-      if (r.status !== 200) throw new Falha(r.status === 404 ? 404 : 403, r.status === 404 ? 'Conta não encontrada.' : 'O código desta conta não confere.');
+      const r = await cofre.trocarAgendas(auth, lista.map(([t]) => t), ap);
+      if (r.status !== 200) throw new Falha(r.status, r.status === 404 ? 'Conta não encontrada.' : r.status === 429 ? MUITAS : NAO_CONFERE);
       for (const [t, a] of lista) {
         const eventos = (Array.isArray(a?.eventos) ? a.eventos : []).filter(e => Array.isArray(e) && ehData(e[0]) && ehData(e[1])).slice(0, 2000).map(e => [e[0], e[1], String(e[2] || '')]);
         const ok = await instancia(env, `agenda:${t}`).publicarAgenda(id, String(a?.nome || '').slice(0, 80), eventos);
@@ -541,22 +573,25 @@ async function rota(req, env) {
     }
 
     if (m === 'GET') {
-      const r = await cofre.ler(auth, url.searchParams.get('desde'));
+      const r = await cofre.ler(auth, url.searchParams.get('desde'), ap);
       if (r.status === 404) return json(req, env, { versao: 0, existe: false }, 404);
-      if (r.status === 403) throw new Falha(403, 'O código desta conta não confere.');
+      if (r.status === 403) throw new Falha(403, NAO_CONFERE);
+      if (r.status === 429) throw new Falha(429, MUITAS);
       return json(req, env, r.igual ? { versao: r.versao, igual: true } : { versao: r.versao, dados: r.dados, atualizado: r.atualizado });
     }
     if (m === 'PUT') {
       const { base, dados } = await corpoJSON(req, MAX_DADOS + 1024);
       if (typeof dados !== 'string' || !dados || dados.length > MAX_DADOS) throw new Falha(400, 'Dados em formato errado.');
-      const r = await cofre.gravar(auth, Number(base) || 0, dados);
-      if (r.status === 403) throw new Falha(403, 'O código desta conta não confere.');
+      const r = await cofre.gravar(auth, Number(base) || 0, dados, ap);
+      if (r.status === 403) throw new Falha(403, NAO_CONFERE);
+      if (r.status === 429) throw new Falha(429, MUITAS);
       if (r.status === 409) return json(req, env, { conflito: true, versao: r.versao, dados: r.dados }, 409);
       return json(req, env, { versao: r.versao });
     }
     if (m === 'DELETE') {
-      const r = await cofre.apagar(auth);
-      if (r.status === 403) throw new Falha(403, 'O código desta conta não confere.');
+      const r = await cofre.apagar(auth, ap);
+      if (r.status === 403) throw new Falha(403, NAO_CONFERE);
+      if (r.status === 429) throw new Falha(429, MUITAS);
       for (const t of r.agendas) await instancia(env, `agenda:${t}`).removerAgenda(id);
       return json(req, env, { ok: true });
     }
