@@ -1629,12 +1629,14 @@ function folhaAceite(cod = '') {
 function pgPix(c) {
   const chave = `<span>${esc(PIX.chave)}</span><br><button class="btn-mini" type="button" data-a="lic-chave">${ic('copiar')}Copiar a chave</button>`;
   const link = PIX.cartao[c.valor];
-  return `<div class="pg-pix">${QR_PIX.has(c.valor) ? `<p class="pg-qr"><img class="trava-qr" src="qr/pix-${c.valor}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(c.valor)}"></p>` : ''}
+  // o cartão vem primeiro (é o que a maioria escolhe); o Pix fica logo abaixo, com o QR
+  return `<div class="pg-pix">
+      <a class="btn btn-ouro largo pg-cartao-btn" href="${link ? esc(link) : whatsPix(msgCartao(c))}" target="_blank" rel="noopener" data-a="lic-link">${ic('cartao')}Pagar no cartão de crédito</a>
+      <p class="pg-nota pg-centro">${link ? `Abre a página de pagamento de ${din0(c.valor)}. Depois de pagar, mande o comprovante.` : `Você pede pelo WhatsApp e recebe o link para pagar ${din0(c.valor)} no cartão.`}</p>
+      <p class="pg-ou"><span>ou pague por Pix</span></p>
+      ${QR_PIX.has(c.valor) ? `<p class="pg-qr"><img class="trava-qr" src="qr/pix-${c.valor}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(c.valor)}"></p>` : ''}
       <button class="btn btn-ouro largo" type="button" data-a="lic-pix" data-valor="${c.valor}">${ic('copiar')}Copiar o Pix copia e cola</button>
-      <p class="trava-chave">Ou faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p>
-      <p class="pg-ou"><span>ou</span></p>
-      <a class="btn btn-sec largo pg-cartao-btn" href="${link ? esc(link) : whatsPix(msgCartao(c))}" target="_blank" rel="noopener" data-a="lic-link">${ic('cartao')}Pagar no cartão de crédito</a>
-      <p class="pg-nota pg-centro">${link ? `Abre a página de pagamento de ${din0(c.valor)}. Depois de pagar, mande o comprovante.` : `Você pede pelo WhatsApp e recebe o link para pagar ${din0(c.valor)} no cartão.`}</p></div>`;
+      <p class="trava-chave">Ou faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p></div>`;
 }
 const pgMeio = c => `${c.modo === 'renovar' ? '' : pgConta(c)}${c.modo === 'mais' ? '' : pgPlanos(c) + pgTotal(c)}${pgAceite()}${pgPix(c)}`;
 function corpoPagar(modo, emFolha = false) {
