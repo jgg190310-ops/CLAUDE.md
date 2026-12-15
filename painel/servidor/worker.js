@@ -302,7 +302,9 @@ async function pedirIA(env, fatos) {
    O painel manda o que quer comprar; o valor é calculado AQUI. O código só é assinado depois de o Mercado Pago
    confirmar, por consulta feita com o token do vendedor, um pagamento aprovado daquele pedido e daquele valor. */
 const PRECO = 150;
-const PLANOS = { m: { meses: 1, valor: 50, fala: 'plano mensal' }, t: { meses: 3, valor: 135, fala: 'plano de 3 meses' }, a: { meses: 12, valor: 500, fala: 'plano de 1 ano' } };
+const PLANOS = { m: { meses: 1, valor: 49.9, fala: 'plano mensal' }, t: { meses: 3, valor: 134.9, fala: 'plano de 3 meses' }, a: { meses: 12, valor: 499.9, fala: 'plano de 1 ano' } };
+const centavos = v => Math.round(Number(v) * 100);
+const reais = c => c / 100; // os valores andam em centavos por dentro, para a conta não ganhar casas quebradas
 const DIA0 = '2026-01-01'; // o código guarda a validade em dias contados daqui
 const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 // chaves públicas dos geradores à mão (as mesmas de LIC_PUBS no painel): servem para conferir a liberação que a pessoa já tem
@@ -394,7 +396,7 @@ async function abrirPedido(req, env) {
 
   const atual = c.licenca ? await licencaVale(env, pid, c.licenca) : null;
   let n, valor, titulo;
-  if (modo === 'novo') { n = q; valor = PRECO * q + plano.valor; titulo = `Chave: liberação de ${plural(q)} + ${plano.fala}`; }
+  if (modo === 'novo') { n = q; valor = reais(centavos(PRECO * q) + centavos(plano.valor)); titulo = `Chave: liberação de ${plural(q)} + ${plano.fala}`; }
   else if (modo === 'mais') {
     if (!atual || !Number.isFinite(atual.n)) throw new Falha(409, 'Não achei a liberação atual deste painel. Chame no WhatsApp.');
     n = atual.n + q; valor = PRECO * q; titulo = `Chave: mais ${plural(q)} (de ${atual.n} para ${n})`;
@@ -432,7 +434,7 @@ async function fecharPedido(env, pag) {
     if (['rejected', 'cancelled'].includes(pag.status) && ped.status === 'aberto') await caixa.guardar({ recusado: Date.now() });
     return ped;
   }
-  if (pag.currency_id !== 'BRL' || Math.round(Number(pag.transaction_amount) * 100) !== ped.valor * 100) { console.error('pagamento com valor diferente do pedido', id, pag.transaction_amount, ped.valor); return ped; }
+  if (pag.currency_id !== 'BRL' || centavos(pag.transaction_amount) !== centavos(ped.valor)) { console.error('pagamento com valor diferente do pedido', id, pag.transaction_amount, ped.valor); return ped; }
   // a mensalidade conta a partir do dia do pagamento; quem renova antes de vencer soma a partir do fim do período atual
   const ate = ped.modo === 'mais' ? ped.ateBase : maisMeses(ped.ateBase && ped.ateBase > hoje() ? ped.ateBase : hoje(), ped.meses);
   const codigo = await emitirLicenca(env, ped.pid, ped.n, ate);
