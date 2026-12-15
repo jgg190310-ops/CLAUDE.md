@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Chave: carrossel "Dois hóspedes, uma casa, a mesma data"</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&text=Chave&display=swap" rel="stylesheet">
+<style>
+/* Sete slides de 1080 x 1350 (4:5). As cinco regras do post de referência, aplicadas:
+   1. ordem de leitura: título em cima à esquerda, depois o apoio, depois a figura, e o rodapé por último;
+   2. formato vertical 4:5;
+   3. contraste: todo texto fica acima de 4,5:1 sobre o fundo (conferido em confere.js);
+   4. estrutura: 1 para o scroll, 2 e 3 dão o exemplo, 4 e 5 são diagramas, 6 é informação prática, 7 é um pedido só;
+   5. imagem integrada: a tela do painel entra num aparelho, sobre o mesmo fundo, com sombra de apoio. */
+:root {
+  --papel: #FFFFFF; --apoio: #F4F4F1; --tinta: #121211; --tinta-2: #55544E; --linha: #E1E0DA; --linha-2: #C9C8C0;
+  --noite: #121211; --clara: #F4F4F1; --clara-2: #B9B8B0; --ouro: #E2BD6C;
+  --airbnb: #F47230; --booking: #4A97EC; --direto: #00B894;
+  --f: "Archivo", system-ui, sans-serif; --f-marca: "Fraunces", Georgia, serif;
+  --m: 96px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #8C8B85; }
+body { font-family: var(--f); color: var(--tinta); display: grid; gap: 40px; padding: 40px; width: max-content; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+ul, ol { list-style: none; }
+.s { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: var(--papel); padding: 104px var(--m) 0; }
+
+/* letras */
+.g { font: 800 142px/.93 var(--f); font-stretch: 80%; letter-spacing: -.045em; }
+.t { font: 800 100px/.97 var(--f); font-stretch: 84%; letter-spacing: -.04em; text-wrap: balance; }
+.lead { font: 400 44px/1.24 var(--f); color: var(--tinta-2); letter-spacing: -.012em; text-wrap: balance; }
+.lead b, .txt b { font-weight: 700; color: var(--tinta); }
+.txt { font: 400 38px/1.3 var(--f); letter-spacing: -.01em; }
+.peq { font: 500 30px/1.3 var(--f); color: var(--tinta-2); }
+
+/* rodapé: a marca e a página, sempre no mesmo lugar */
+.pe { position: absolute; left: var(--m); right: var(--m); bottom: 78px; display: flex; align-items: center; justify-content: space-between; }
+.marca { display: inline-flex; align-items: center; gap: 16px; font: 500 46px/1 var(--f-marca); letter-spacing: -.01em; }
+.marca img { width: 58px; height: 58px; border-radius: 14px; }
+.pag { display: inline-flex; align-items: center; gap: 16px; font: 600 30px/1 var(--f); color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.pag svg { width: 54px; height: 30px; }
+
+/* cores dos canais */
+.c-a { background: var(--airbnb); } .c-b { background: var(--booking); } .c-d { background: var(--direto); }
+
+/* o calendário desenhado: uma linha por casa, uma barra por reserva, com a cor do canal */
+.cal { border: 2px solid var(--tinta); border-radius: 22px; overflow: hidden; background: var(--papel); }
+.cal-l { display: grid; grid-template-columns: 216px repeat(6, 1fr); position: relative; }
+.cal-l + .cal-l { border-top: 2px solid var(--linha); }
+.cal-l > * { min-width: 0; }
+.cal-casa { display: flex; align-items: center; padding: 0 18px 0 26px; font: 700 30px/1.15 var(--f); border-right: 2px solid var(--linha); }
+.cal-dia { display: grid; place-content: center; justify-items: center; gap: 0; height: 96px; border-right: 2px solid var(--linha); }
+.cal-dia:last-child, .cal-vao:last-child { border-right: 0; }
+.cal-dia i { font: 500 24px/1 var(--f); font-style: normal; color: var(--tinta-2); }
+.cal-dia b { font: 700 34px/1 var(--f); font-variant-numeric: tabular-nums; height: 46px; display: grid; place-items: center; }
+.cal-dia.fds { background: var(--apoio); }
+.cal-vao { border-right: 2px solid var(--linha); }
+.cal-vao.fds { background: var(--apoio); }
+.barra { position: relative; z-index: 1; align-self: center; height: 62px; margin: 0 7px; border-radius: 12px; display: flex; align-items: center; padding: 0 18px; font: 700 28px/1 var(--f); color: var(--tinta); white-space: nowrap; overflow: hidden; }
+
+/* 1. o gancho */
+#s1 .g { margin-top: 6px; }
+#s1 .lead { margin-top: 40px; max-width: 800px; }
+#s1 .cal { position: absolute; left: var(--m); right: var(--m); top: 716px; }
+#s1 .cal-l.casa { grid-template-rows: 92px 92px; }
+#s1 .cal-casa { grid-row: 1 / 3; }
+#s1 .cal-vao { grid-row: 1 / 3; }
+.cal-dia.bate b { min-width: 62px; padding: 0 12px; border-radius: 23px; background: var(--tinta); color: #FFFFFF; }
+#s1 .aviso { position: absolute; left: var(--m); top: 1030px; display: inline-flex; align-items: center; gap: 14px; height: 68px; padding: 0 26px 0 20px; border-radius: 34px; background: var(--tinta); color: #FFFFFF; font: 600 30px/1 var(--f); }
+#s1 .aviso svg { width: 34px; height: 34px; }
+
+/* 2. o exemplo: três horas de uma sexta para sábado */
+#s2 .t { max-width: 800px; }
+.linha-tempo { margin-top: 76px; display: grid; gap: 0; }
+.linha-tempo li { display: grid; grid-template-columns: 44px 1fr; column-gap: 34px; position: relative; padding-bottom: 54px; }
+.linha-tempo li:last-child { padding-bottom: 0; }
+.linha-tempo li::before { content: ""; position: absolute; left: 20px; top: 44px; bottom: -6px; width: 4px; background: var(--linha-2); }
+.linha-tempo li:last-child::before { display: none; }
+.linha-tempo .no { width: 44px; height: 44px; border-radius: 50%; margin-top: 4px; position: relative; z-index: 1; }
+.linha-tempo .no.fim { background: var(--tinta); }
+.linha-tempo .hora { font: 700 34px/1.15 var(--f); color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.linha-tempo .fato { margin-top: 10px; font: 600 50px/1.1 var(--f); font-stretch: 92%; letter-spacing: -.025em; text-wrap: balance; }
+
+/* 3. o segundo exemplo: o que mais fica no caderno */
+.perguntas { margin-top: 70px; border-top: 2px solid var(--tinta); }
+.perguntas li { display: grid; grid-template-columns: 216px 1fr; column-gap: 24px; align-items: baseline; padding: 40px 0 42px; border-bottom: 2px solid var(--linha); }
+.perguntas .rot { font: 700 34px/1.2 var(--f); color: var(--tinta-2); }
+.perguntas .q { font: 600 52px/1.08 var(--f); font-stretch: 92%; letter-spacing: -.028em; text-wrap: balance; }
+#s3 .lead { margin-top: 44px; }
+
+/* 4. o diagrama dos canais entrando no calendário */
+.canais { margin-top: 60px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.canal { height: 92px; display: flex; align-items: center; justify-content: center; gap: 12px; border: 2px solid var(--tinta); border-radius: 46px; font: 700 31px/1 var(--f); letter-spacing: -.01em; white-space: nowrap; }
+.canal i { width: 22px; height: 22px; border-radius: 7px; flex: none; }
+.funil { display: block; width: 888px; height: 112px; }
+#s4 .txt { margin-top: 46px; font-size: 40px; color: var(--tinta-2); text-wrap: balance; }
+
+/* 5. o diagrama do que cada reserva puxa */
+.passos { margin-top: 70px; display: grid; }
+.passos li { display: grid; grid-template-columns: 76px 1fr; column-gap: 34px; position: relative; padding-bottom: 52px; }
+.passos li:last-child { padding-bottom: 0; }
+.passos li::before { content: ""; position: absolute; left: 36px; top: 76px; bottom: 0; width: 4px; background: var(--tinta); }
+.passos li:last-child::before { display: none; }
+.passos .n { width: 76px; height: 76px; border-radius: 50%; background: var(--tinta); color: #FFFFFF; display: grid; place-items: center; font: 800 38px/1 var(--f); font-variant-numeric: tabular-nums; }
+.passos .oq { margin-top: 6px; font: 700 54px/1.08 var(--f); font-stretch: 92%; letter-spacing: -.028em; }
+.passos .como { margin-top: 12px; font: 400 38px/1.26 var(--f); color: var(--tinta-2); letter-spacing: -.012em; text-wrap: balance; }
+
+/* 6. informação prática: três passos, com a tela do painel ao lado */
+.comeco { margin-top: 84px; width: 476px; display: grid; gap: 52px; }
+.comeco li { display: grid; grid-template-columns: 62px 1fr; column-gap: 24px; }
+.comeco .n { width: 62px; height: 62px; border-radius: 50%; border: 3px solid var(--tinta); display: grid; place-items: center; font: 800 32px/1 var(--f); }
+.comeco .oq { margin-top: 8px; font: 700 42px/1.08 var(--f); font-stretch: 92%; letter-spacing: -.025em; text-wrap: balance; }
+.comeco .como { margin-top: 10px; font: 400 33px/1.26 var(--f); color: var(--tinta-2); letter-spacing: -.008em; text-wrap: pretty; }
+/* o aparelho fica sobre o mesmo fundo do slide, com a sombra de quem está apoiado: é a tela integrada, e não colada */
+.aparelho { position: absolute; left: 622px; top: 262px; width: 412px; padding: 13px; border-radius: 62px; background: var(--tinta); box-shadow: 0 2px 0 1px #2B2B28 inset, 0 46px 60px -34px rgba(18, 18, 17, .5), 0 18px 30px -18px rgba(18, 18, 17, .28); }
+.aparelho img { display: block; width: 100%; border-radius: 50px; }
+.aparelho::after { content: ""; position: absolute; left: 50%; top: 27px; width: 96px; height: 26px; margin-left: -48px; border-radius: 13px; background: var(--tinta); }
+.chao { position: absolute; left: 646px; top: 1030px; width: 364px; height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(18, 18, 17, .26), rgba(18, 18, 17, 0)); }
+.legenda-tela { position: absolute; left: 622px; width: 412px; top: 1078px; text-align: center; font: 500 28px/1.22 var(--f); color: var(--tinta-2); text-wrap: balance; }
+
+/* 7. o pedido, um só */
+#s7 { background: var(--noite); color: #FFFFFF; }
+#s7 .g { font-size: 146px; }
+#s7 .lead { margin-top: 44px; color: var(--clara-2); max-width: 780px; }
+#s7 .lead b { color: #FFFFFF; }
+.pedido { position: absolute; left: var(--m); top: 800px; display: grid; gap: 26px; justify-items: start; }
+.botao { display: inline-flex; align-items: center; gap: 20px; height: 116px; padding: 0 44px; border-radius: 22px; background: var(--ouro); color: var(--tinta); font: 800 50px/1 var(--f); font-stretch: 92%; letter-spacing: -.02em; }
+.botao svg { width: 50px; height: 50px; }
+.endereco { font: 600 40px/1.2 var(--f); color: #FFFFFF; letter-spacing: -.01em; }
+#s7 .marca { color: #FFFFFF; }
+#s7 .marca img { box-shadow: 0 0 0 2px #3A3A36; }
+#s7 .pag { color: var(--clara-2); }
+</style>
+</head>
+<body>
+
+<!-- 1 · para o scroll -->
+<section class="s" id="s1">
+  <h1 class="g">Dois hóspedes.<br>Uma casa.<br>A mesma data.</h1>
+  <p class="lead">É assim que começa a reserva dupla: <b>cada canal com o seu calendário.</b></p>
+  <div class="cal" aria-hidden="true">
+    <div class="cal-l">
+      <span class="cal-casa"></span>
+      <span class="cal-dia"><i>ter</i><b>29</b></span><span class="cal-dia"><i>qua</i><b>30</b></span><span class="cal-dia bate"><i>qui</i><b>31</b></span><span class="cal-dia bate"><i>sex</i><b>1</b></span><span class="cal-dia fds"><i>sáb</i><b>2</b></span><span class="cal-dia fds"><i>dom</i><b>3</b></span>
+    </div>
+    <div class="cal-l casa">
+      <span class="cal-casa">Casa da Praia</span>
+      <span class="cal-vao" style="grid-column:2"></span><span class="cal-vao" style="grid-column:3"></span><span class="cal-vao" style="grid-column:4"></span><span class="cal-vao" style="grid-column:5"></span><span class="cal-vao fds" style="grid-column:6"></span><span class="cal-vao fds" style="grid-column:7"></span>
+      <span class="barra c-b" style="grid-row:1;grid-column:3 / 6">Booking</span>
+      <span class="barra c-d" style="grid-row:2;grid-column:4 / 7">Reserva direta</span>
+    </div>
+  </div>
+  <p class="aviso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5v5"/><path d="M12 16.8v.2"/><path d="M10.3 3.9 2.6 17.3a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Duas reservas nas mesmas noites</p>
+  <footer class="pe"><span class="marca"><img src="marca.svg" alt="">Chave</span><span class="pag">1/7<svg viewBox="0 0 54 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15h48M38 4l12 11-12 11"/></svg></span></footer>
+</section>
+
+<!-- 2 · desperta interesse com exemplo -->
+<section class="s" id="s2">
+  <h2 class="t">Não é azar.<br>É calendário<br>separado.</h2>
+  <ol class="linha-tempo">
+    <li><span class="no c-b"></span><div><p class="hora">Sexta, 21h</p><p class="fato">Uma família reserva o Réveillon pelo Booking.</p></div></li>
+    <li><span class="no c-d"></span><div><p class="hora">Sexta, 23h</p><p class="fato">Um casal fecha as mesmas datas com você, pelo WhatsApp.</p></div></li>
+    <li><span class="no fim"></span><div><p class="hora">Sábado, 8h</p><p class="fato">Você junta as anotações e vê: a casa foi vendida duas vezes.</p></div></li>
+  </ol>
+  <footer class="pe"><span class="marca"><img src="marca.svg" alt="">Chave</span><span class="pag">2/7<svg viewBox="0 0 54 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15h48M38 4l12 11-12 11"/></svg></span></footer>
+</section>
+
+<!-- 3 · desperta interesse com exemplo -->
+<section class="s" id="s3">
+  <h2 class="t">E a agenda é só o começo.</h2>
+  <ul class="perguntas">
+    <li><span class="rot">Limpeza</span><span class="q">Quem ficou de limpar no dia da saída?</span></li>
+    <li><span class="rot">Pagamento</span><span class="q">Quem pagou o sinal e quem ainda deve?</span></li>
+    <li><span class="rot">Lucro</span><span class="q">Depois das taxas e das contas, quanto sobrou?</span></li>
+  </ul>
+  <p class="lead">Hoje isso mora no caderno, na planilha e na memória.</p>
+  <footer class="pe"><span class="marca"><img src="marca.svg" alt="">Chave</span><span class="pag">3/7<svg viewBox="0 0 54 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15h48M38 4l12 11-12 11"/></svg></span></footer>
+</section>
+
+<!-- 4 · segura a atenção com diagrama -->
+<section class="s" id="s4">
+  <h2 class="t">Um calendário para todos os canais.</h2>
+  <ul class="canais">
+    <li class="canal"><i class="c-a"></i>Airbnb</li>
+    <li class="canal"><i class="c-b"></i>Booking</li>
+    <li class="canal"><i class="c-d"></i>Reserva direta</li>
+  </ul>
+  <svg class="funil" viewBox="0 0 888 112" fill="none" stroke="#121211" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M141 4v32M444 4v32M747 4v32"/><path d="M141 36h606"/><path d="M444 36v62"/><path d="M428 84l16 16 16-16"/>
+  </svg>
+  <div class="cal" aria-hidden="true">
+    <div class="cal-l">
+      <span class="cal-casa"></span>
+      <span class="cal-dia"><i>seg</i><b>11</b></span><span class="cal-dia"><i>ter</i><b>12</b></span><span class="cal-dia"><i>qua</i><b>13</b></span><span class="cal-dia"><i>qui</i><b>14</b></span><span class="cal-dia"><i>sex</i><b>15</b></span><span class="cal-dia fds"><i>sáb</i><b>16</b></span>
+    </div>
+    <div class="cal-l" style="grid-template-rows:104px">
+      <span class="cal-casa">Casa da Praia</span>
+      <span class="cal-vao" style="grid-row:1;grid-column:2"></span><span class="cal-vao" style="grid-row:1;grid-column:3"></span><span class="cal-vao" style="grid-row:1;grid-column:4"></span><span class="cal-vao" style="grid-row:1;grid-column:5"></span><span class="cal-vao" style="grid-row:1;grid-column:6"></span><span class="cal-vao fds" style="grid-row:1;grid-column:7"></span>
+      <span class="barra c-a" style="grid-row:1;grid-column:2 / 4">Airbnb</span>
+      <span class="barra c-d" style="grid-row:1;grid-column:5 / 8">Direta</span>
+    </div>
+    <div class="cal-l" style="grid-template-rows:104px">
+      <span class="cal-casa">Chalé da Serra</span>
+      <span class="cal-vao" style="grid-row:1;grid-column:2"></span><span class="cal-vao" style="grid-row:1;grid-column:3"></span><span class="cal-vao" style="grid-row:1;grid-column:4"></span><span class="cal-vao" style="grid-row:1;grid-column:5"></span><span class="cal-vao" style="grid-row:1;grid-column:6"></span><span class="cal-vao fds" style="grid-row:1;grid-column:7"></span>
+      <span class="barra c-b" style="grid-row:1;grid-column:2 / 5">Booking</span>
+      <span class="barra c-a" style="grid-row:1;grid-column:6 / 8">Airbnb</span>
+    </div>
+  </div>
+  <p class="txt">Você cola o link de calendário de cada plataforma uma vez.<br><b>Se duas reservas baterem, o painel avisa.</b></p>
+  <footer class="pe"><span class="marca"><img src="marca.svg" alt="">Chave</span><span class="pag">4/7<svg viewBox="0 0 54 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15h48M38 4l12 11-12 11"/></svg></span></footer>
+</section>
+
+<!-- 5 · segura a atenção com diagrama -->
+<section class="s" id="s5">
+  <h2 class="t">Cada reserva já puxa o resto.</h2>
+  <ol class="passos">
+    <li><span class="n">1</span><div><p class="oq">Entra a reserva</p><p class="como">Pelo Airbnb, pelo Booking ou anotada por você.</p></div></li>
+    <li><span class="n">2</span><div><p class="oq">A limpeza fica marcada</p><p class="como">No dia da saída, com quem limpa e quanto custa.</p></div></li>
+    <li><span class="n">3</span><div><p class="oq">Aparece quem falta pagar</p><p class="como">Você anota o sinal e o painel soma o restante.</p></div></li>
+    <li><span class="n">4</span><div><p class="oq">O lucro do mês fecha</p><p class="como">Já sem as taxas das plataformas e as despesas.</p></div></li>
+  </ol>
+  <footer class="pe"><span class="marca"><img src="marca.svg" alt="">Chave</span><span class="pag">5/7<svg viewBox="0 0 54 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15h48M38 4l12 11-12 11"/></svg></span></footer>
+</section>
+
+<!-- 6 · informação prática -->
+<section class="s" id="s6">
+  <h2 class="t">Como começar.</h2>
+  <ol class="comeco">
+    <li><span class="n">1</span><div><p class="oq">Abra o exemplo</p><p class="como">Duas casas inventadas para você mexer. Não pede cadastro.</p></div></li>
+    <li><span class="n">2</span><div><p class="oq">Comece o seu</p><p class="como">Libere por Pix ou cartão e cadastre o seu imóvel.</p></div></li>
+    <li><span class="n">3</span><div><p class="oq">Ligue o Airbnb e o Booking</p><p class="como">Cole o link do calendário de cada anúncio.</p></div></li>
+  </ol>
+  <div class="aparelho"><img src="tela-inicio.webp" alt=""></div>
+  <span class="chao"></span>
+  <p class="legenda-tela">Tela do exemplo, com dados inventados.</p>
+  <footer class="pe"><span class="marca"><img src="marca.svg" alt="">Chave</span><span class="pag">6/7<svg viewBox="0 0 54 30" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15h48M38 4l12 11-12 11"/></svg></span></footer>
+</section>
+
+<!-- 7 · um pedido só -->
+<section class="s" id="s7">
+  <h2 class="g">Veja<br>funcionando<br>antes de pagar.</h2>
+  <p class="lead">O exemplo abre no navegador, <b>sem cadastro.</b></p>
+  <div class="pedido">
+    <p class="botao">Toque no link da bio<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></p>
+    <p class="endereco">chavetemporada.com.br</p>
+  </div>
+  <footer class="pe"><span class="marca"><img src="marca.svg" alt="">Chave</span><span class="pag">@painelchave · 7/7</span></footer>
+</section>
+
+</body>
+</html>
