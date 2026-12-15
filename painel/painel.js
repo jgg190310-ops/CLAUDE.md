@@ -135,6 +135,7 @@ const IC = {
   entra: '<path d="M11 4.5h7.5v15H11M4 12h10M10.5 8.5 14 12l-3.5 3.5"/>',
   sai: '<path d="M13 4.5H5.5v15H13M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5"/>',
   cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  cartao: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 14.5h3.5"/>',
   estrela: '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
   alvo: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.3"/><path d="M12 12v.01"/>',
   baixar: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
@@ -902,6 +903,7 @@ function alertas() {
     const d = difDias(LIC.ate, t);
     out.push({ nivel: d <= 1 ? 'serio' : 'aviso', titulo: `A mensalidade do painel vence ${d <= 0 ? 'hoje' : d === 1 ? 'amanhã' : `em ${d} dias`}`, sub: `Está paga até ${dataLonga(LIC.ate)}. Renove para o painel não travar.`, acao: 'renovar', botao: 'Renovar' });
   }
+  if (!S.exemplo && liberado() && !aceitou()) out.push({ nivel: 'aviso', titulo: S.termos ? 'Os termos e condições do Chave mudaram' : 'O Chave agora tem termos e condições', sub: 'Leia e confirme o aceite. Leva um minuto.', acao: 'ver-termos', botao: 'Ver' });
   const semValor = S.reservas.filter(r => ehReserva(r) && r.uid && !r.total && r.saida >= t).length;
   if (semValor) out.push({ nivel: 'aviso', titulo: `${plural(semValor, 'reserva importada', 'reservas importadas')} sem valor`, sub: 'Abra cada uma e complete nome, valor e pagamento.', acao: 'ir', aba: 'reservas', botao: 'Ver' });
   const atrasadas = S.tarefas.filter(x => !x.feita && x.data && x.data < t).length;
@@ -1011,7 +1013,8 @@ const bloco = (titulo, corpo, acao = '', cls = '') => `<section class="bloco ${c
 const linkAcao = (txt, acao, attrs = '') => `<button class="topo-link" type="button" data-a="${acao}" ${attrs}>${txt}${ic('dir')}</button>`;
 const navMes = (ym, acao) => `<div class="mesnav" role="group" aria-label="Mês"><button type="button" class="ic-btn" data-a="${acao}" data-d="-1" aria-label="Mês anterior">${ic('esq')}</button><span class="mesnav-m" aria-live="polite">${maiuscula(rotMes(ym))}</span><button type="button" class="ic-btn" data-a="${acao}" data-d="1" aria-label="Próximo mês">${ic('dir')}</button>${ym !== mesDe(hoje()) ? `<button type="button" class="btn-mini" data-a="${acao}" data-d="0">Hoje</button>` : ''}</div>`;
 function bannerExemplo() {
-  return `<div class="exemplo-faixa"><p><b>Você está vendo um exemplo.</b> ${areaV() ? 'Cinco casas e três leilões inventados' : 'Duas casas inventadas'}. Pode mexer à vontade: o que você anotar aqui não fica guardado.</p><button class="btn-mini" type="button" data-a="comecar-zero">Começar do zero</button></div>`;
+  // fica preso no alto de todas as telas: quem está no exemplo precisa saber, o tempo todo, que não é o painel dele
+  return `<div class="exemplo-faixa" role="note"><p><b>Você está no exemplo.</b> O que você anotar aqui não fica guardado.</p><button class="btn-mini" type="button" data-a="comecar-zero">Começar o meu painel</button></div>`;
 }
 function primeiroPasso() {
   return `<section class="passo"><span class="passo-ic">${ic('casa')}</span><h2>Comece cadastrando o seu imóvel</h2><p>É o primeiro passo. Logo depois, você liga o Airbnb e o Booking, as reservas entram sozinhas e o painel monta o calendário, os alertas e o financeiro.</p><button class="btn" type="button" data-a="novo-imovel">${ic('mais')}Cadastrar imóvel</button></section>`;
@@ -1035,13 +1038,13 @@ function itemTarefa(x, comData = true) {
 }
 
 /* ---------- boas-vindas ---------- */
-const MARCA_SVG = '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>';
+const MARCA_SVG = '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7.2" class="marca-bg"/><g transform="translate(4.125 3.94) scale(.04637)"><path class="marca-casa" d="M96 232 256 96l160 136v168a26 26 0 0 1-26 26H122a26 26 0 0 1-26-26Z"/><g class="marca-fura"><circle cx="256" cy="232" r="40"/><path d="M256 272v120M256 332h40M256 384h32"/></g></g></svg>';
 function viewBoasVindas() {
-  const preco = `R$ ${PIX.preco} por imóvel para liberar e R$ ${PIX.planos[0].valor} por mês, por Pix`;
+  const preco = `R$ ${PIX.preco} por imóvel para liberar e R$ ${PIX.planos[0].valor} por mês, por Pix ou cartão`;
   if (areaV()) return CV.intro(preco, MARCA_SVG);
   return `<section class="bv intro">
     <div class="intro-topo">
-      <p class="intro-marca" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>Chave</p>
+      <p class="intro-marca" aria-hidden="true"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7.2" class="marca-bg"/><g transform="translate(4.125 3.94) scale(.04637)"><path class="marca-casa" d="M96 232 256 96l160 136v168a26 26 0 0 1-26 26H122a26 26 0 0 1-26-26Z"/><g class="marca-fura"><circle cx="256" cy="232" r="40"/><path d="M256 272v120M256 332h40M256 384h32"/></g></g></svg>Chave</p>
       <p class="intro-selo">Para quem aluga casa por temporada</p>
       <h1 tabindex="-1">O painel do seu imóvel</h1>
       <p class="bv-sub">Airbnb, Booking e reservas diretas num calendário só. Você vê quem chega, quanto falta receber, a limpeza da semana e o lucro do mês, sem planilha e sem caderno.</p>
@@ -1090,6 +1093,7 @@ function viewBoasVindas() {
     </div>
 
     <p class="bv-nota">${ic('cadeado')}Tudo fica guardado no seu aparelho. Se quiser usar em mais de um, dá para ligar a nuvem depois, com os dados cifrados.</p>
+    <p class="bv-termos">${linkTermos('Termos e condições')}</p>
   </section>`;
 }
 
@@ -1367,12 +1371,12 @@ function viewAjustes() {
     + `<div class="duas">${bloco('Checklists', chk)}${bloco('Taxas das plataformas', taxas, linkAcao('Mudar', 'taxas'))}</div>`
     + blocoNuvem()
     + blocoCalendarios()
-    + (!S.exemplo && liberado() ? bloco('Sua liberação', `<p class="calmo">${Number.isFinite(LIC.n) ? `Liberado para <b>${plurImoveis(LIC.n)}</b>. Você usa ${S.imoveis.length}.` : 'Liberado, sem limite de imóveis.'}${LIC.ate ? ` Mensalidade paga até <b>${dataLonga(LIC.ate)}</b>.` : ''}</p>${Number.isFinite(LIC.n) || LIC.ate ? `<div class="botoes">${LIC.ate ? `<button class="btn btn-sec" type="button" data-a="renovar">${ic('atualizar')}Renovar a mensalidade</button>` : ''}${Number.isFinite(LIC.n) ? `<button class="btn btn-sec" type="button" data-a="mais-imoveis">${ic('mais')}Liberar mais imóveis</button>` : ''}</div>` : ''}<p class="dica"><a class="link" href="termos.html" target="_blank" rel="noopener">Termos e condições</a></p>`) : '')
+    + (!S.exemplo && liberado() ? bloco('Sua liberação', `<p class="calmo">${Number.isFinite(LIC.n) ? `Liberado para <b>${plurImoveis(LIC.n)}</b>. Você usa ${S.imoveis.length}.` : 'Liberado, sem limite de imóveis.'}${LIC.ate ? ` Mensalidade paga até <b>${dataLonga(LIC.ate)}</b>.` : ''}</p>${Number.isFinite(LIC.n) || LIC.ate ? `<div class="botoes">${LIC.ate ? `<button class="btn btn-sec" type="button" data-a="renovar">${ic('atualizar')}Renovar a mensalidade</button>` : ''}${Number.isFinite(LIC.n) ? `<button class="btn btn-sec" type="button" data-a="mais-imoveis">${ic('mais')}Liberar mais imóveis</button>` : ''}</div>` : ''}<p class="dica">${linkTermos('Termos e condições')}${aceitou() ? `, aceitos em ${dataBR(S.termos.em)}.` : ''}</p>`) : '')
     + bloco('Você', `<ul class="lista"><li><button class="item" type="button" data-a="perfil"><span class="item-ic">${ic('usuario')}</span><span class="item-txt"><span class="item-t">${esc(S.perfil.nome || 'Sem nome')}</span><span class="item-s">${S.perfil.pix ? `Pix: ${esc(S.perfil.pix)}` : 'Sem chave Pix'} · tema ${temas[S.perfil.tema] || temas.sistema}</span></span>${ic('dir', 'seta')}</button></li></ul>`)
     + bloco('Seus dados', `<p class="calmo">${nuvem ? 'Fica guardado neste aparelho e, cifrado, na nuvem. Um backup de vez em quando não faz mal: é um arquivo que fica com você.' : 'Tudo fica guardado neste aparelho. Baixe um backup de vez em quando: se trocar de celular ou limpar o navegador, é ele que traz tudo de volta.'}</p>
       <div class="botoes"><button class="btn btn-sec" type="button" data-a="backup">${ic('baixar')}Baixar backup</button><label class="btn btn-sec">${ic('subir')}Restaurar backup<input type="file" id="arq-backup" accept=".json,application/json" hidden></label></div>
-      <div class="botoes">${S.exemplo || nuvem ? '' : '<button class="btn-mini" type="button" data-a="carregar-exemplo">Ver com o exemplo</button>'}<button class="btn-mini perigo" type="button" data-a="comecar-zero">Apagar tudo e começar do zero</button></div>`)
-    + `<p class="rodape-app">Chave, painel do imóvel. Versão 2.</p>`;
+      <div class="botoes">${S.exemplo || nuvem ? '' : '<button class="btn-mini" type="button" data-a="carregar-exemplo">Ver com o exemplo</button>'}${S.exemplo ? '<button class="btn-mini" type="button" data-a="comecar-zero">Começar o meu painel</button>' : '<button class="btn-mini perigo" type="button" data-a="comecar-zero">Apagar tudo e começar do zero</button>'}</div>`)
+    + `<p class="rodape-app">Chave, painel do imóvel. Versão 2. ${linkTermos('Termos e condições')}</p>`;
 }
 
 /* ---------- render ---------- */
@@ -1383,8 +1387,8 @@ function aplicarTema(t = S.perfil.tema) {
   if (t === 'claro') r.dataset.theme = 'light'; else if (t === 'escuro') r.dataset.theme = 'dark'; else delete r.dataset.theme;
   try { localStorage.setItem('painel:tema', t || 'sistema'); } catch (e) { /* sem localStorage */ }
 }
-/* ---------- liberação: pagamento único por Pix ----------
-   O exemplo é livre. O painel de verdade abre depois do Pix: a pessoa manda o
+/* ---------- liberação: pagamento por Pix ou cartão ----------
+   O exemplo é livre. O painel de verdade abre depois do pagamento: a pessoa manda o
    comprovante com o número do painel, o João gera o código no gerador.html (com
    a chave secreta, que só ele tem) e o código só vale para aquele número.
    O número e o código andam com os dados (backup e nuvem) e ficam lembrados no
@@ -1400,6 +1404,9 @@ const PIX = {
   ],
   chave: '29a5abb1-b397-43e5-9062-0d785f6b3655', nome: 'CHAVE PAINEL', cidade: 'BRASIL',
   whats: '553121810827',
+  // Cartão de crédito: a pessoa pede o link de pagamento pelo WhatsApp, no valor que está na tela (o link é criado no PicPay, em Cobrar).
+  // Quando houver um link fixo para um valor, ponha aqui (ex.: 200: 'https://…') e o botão abre direto nele.
+  cartao: {},
 };
 /* Pix copia e cola (BR Code estático do Banco Central) para qualquer valor: campos "id + tamanho + conteúdo" e CRC16 no fim */
 const campoPix = (id, v) => id + String(v.length).padStart(2, '0') + v;
@@ -1451,6 +1458,12 @@ const travado = () => pronto && !S.boasVindas && !S.exemplo && (!liberado() || v
 const dataBR = d => (d ? d.split('-').reverse().join('/') : '');
 const dataLonga = d => { const x = parse(d); return `${x.getDate()} de ${MESES[x.getMonth()]} de ${x.getFullYear()}`; };
 const plurImoveis = n => `${n} ${n === 1 ? 'imóvel' : 'imóveis'}`;
+/* Termos e condições (termos.html). A data é a da versão do texto: mudou lá, mude aqui, e o painel pede o aceite de novo.
+   O aceite fica guardado com os dados do painel (vai junto no backup e na nuvem) e é repetido na mensagem do pagamento. */
+const TERMOS_V = '2026-12-15';
+const aceitou = () => S.termos?.v === TERMOS_V;
+const aceitar = () => { S.termos = { v: TERMOS_V, em: hoje(), ts: Date.now() }; salvar(); };
+const linkTermos = (txt = 'termos e condições') => `<a class="link" href="termos.html" target="_blank" rel="noopener">${txt}</a>`;
 let pubsLic = null;
 /* O código é a assinatura do número do painel com o que foi pago. Devolve { n, ate } ou null se não vale.
    São três formatos, pelo tamanho: 64 bytes (o primeiro: sem limite e sem validade), 65 (quantidade de imóveis, sem validade)
@@ -1473,7 +1486,7 @@ function licAparelho() {
 }
 // número (e liberação) de um painel novo: o do painel atual se já está liberado, senão o do aparelho
 function idNovoPainel() {
-  if (S.pid && liberado()) return { pid: S.pid, licenca: S.licenca };
+  if (S.pid && liberado()) return { pid: S.pid, licenca: S.licenca, ...(S.termos ? { termos: S.termos } : {}) };
   let a = licAparelho();
   if (!a) { a = { pid: novoPid(), codigo: '' }; lsGravar(K_LIC, JSON.stringify(a)); }
   return { pid: a.pid, licenca: a.codigo || '' };
@@ -1509,6 +1522,7 @@ async function liberarCom(txt, doLink = false) {
   const ok = msg => { LIC.k = null; salvar(); if (dlg.open) fechar(); conferirLicenca().then(() => { render(); toast(msg); }); return true; };
   const novo = proprio ? await codigoVale(S.pid, cod) : null;
   if (proprio && novo) {
+    if (!aceitou()) { folhaAceite(cod); return false; } // o código vale: antes de entrar, o aceite dos termos
     if (liberado()) { // já tem liberação: o código novo só entra se trouxer mais imóveis ou mais tempo, sem tirar nada
       const fimA = LIC.ate || '9999', fimN = novo.ate || '9999';
       if (novo.n <= LIC.n && fimN <= fimA && !vencida()) { toast(`Este painel já está liberado para ${Number.isFinite(LIC.n) ? plurImoveis(LIC.n) : 'quantos imóveis quiser'}${LIC.ate ? `, até ${dataBR(LIC.ate)}` : ''}.`); return true; }
@@ -1521,6 +1535,7 @@ async function liberarCom(txt, doLink = false) {
   }
   const a = licAparelho();
   if (a && a.pid !== S.pid && await codigoVale(a.pid, cod)) {
+    if (proprio && !aceitou()) { folhaAceite(cod); return false; }
     lsGravar(K_LIC, JSON.stringify({ pid: a.pid, codigo: cod }));
     if (proprio) { S.pid = a.pid; S.licenca = cod; return ok('Painel liberado. Bom trabalho!'); }
     toast('Código guardado. Quando você começar o seu painel, ele já vem liberado.');
@@ -1537,7 +1552,7 @@ function lerLiberacao() {
   return true;
 }
 /* O cartão do Pix (escuro e dourado, o mesmo desenho do cartão de preço da página de vendas). Três modos:
-   'novo'    ainda não pagou: R$ 150 por imóvel + o primeiro período da mensalidade, no mesmo Pix;
+   'novo'    ainda não pagou: R$ 150 por imóvel + o primeiro período da mensalidade, no mesmo pagamento;
    'mais'    já pagou e quer mais imóveis: só a diferença (R$ 150 por imóvel a mais);
    'renovar' a mensalidade venceu ou está para vencer: só o plano.
    No 'novo' o mínimo é o que o painel já tem: quem tem 3 imóveis não libera só 1 e fica travado de novo. */
@@ -1550,12 +1565,15 @@ function contaPagar(modo) {
   return { modo, base, minimo, muitos, q, total: base + q, plano, imoveis, valor: imoveis + (plano ? plano.valor : 0) };
 }
 const whatsPix = txt => `https://wa.me/${PIX.whats}?text=${encodeURIComponent(txt)}`;
-function msgComprovante(c) {
-  const fim = `O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`;
-  if (c.modo === 'renovar') return `Olá! Fiz o Pix do Chave: ${din0(c.valor)} para renovar por ${c.plano.vale}. Meu painel está liberado para ${plurImoveis(LIC.n)}, com a mensalidade paga até ${dataBR(LIC.ate)}. ${fim}`;
-  if (c.modo === 'mais') return `Olá! Fiz o Pix do Chave: ${din0(c.valor)} para passar de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}.${LIC.ate ? ` A mensalidade está paga até ${dataBR(LIC.ate)}.` : ''} ${fim}`;
-  return `Olá! Fiz o Pix do Chave: ${din0(c.valor)} (${din0(c.imoveis)} por ${plurImoveis(c.q)} + ${din0(c.plano.valor)} do ${c.plano.fala}). ${fim}`;
+/* o pedido, do jeito que vai escrito nas mensagens do WhatsApp (o gerador lê daqui o valor, a quantidade e o plano) */
+function pedidoTxt(c) {
+  if (c.modo === 'renovar') return `${din0(c.valor)} para renovar por ${c.plano.vale}. Meu painel está liberado para ${plurImoveis(LIC.n)}, com a mensalidade paga até ${dataBR(LIC.ate)}.`;
+  if (c.modo === 'mais') return `${din0(c.valor)} para passar de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}.${LIC.ate ? ` A mensalidade está paga até ${dataBR(LIC.ate)}.` : ''}`;
+  return `${din0(c.valor)} (${din0(c.imoveis)} por ${plurImoveis(c.q)} + ${din0(c.plano.valor)} do ${c.plano.fala}).`;
 }
+const fimPedido = () => `O número do meu painel é ${fmtPid(S.pid)}. Li e aceito os termos e condições.`;
+const msgComprovante = c => `Olá! Fiz o Pix do Chave: ${pedidoTxt(c)} ${fimPedido()} Segue o comprovante.`;
+const msgCartao = c => `Olá! Quero pagar o Chave no cartão: ${pedidoTxt(c)} ${fimPedido()} Pode me mandar o link de pagamento?`;
 const valorPg = (rot, v, cls = 'trava-valor') => `<p class="${cls}"><span>${rot}</span><b${v >= 1000 ? ' class="longo"' : ''}>${din0(v)}</b></p>`;
 /* a caixa dos imóveis: − quantidade + e quanto dá */
 function pgConta(c) {
@@ -1585,22 +1603,46 @@ function pgPlanos(c) {
 function pgTotal(c) {
   const nota = c.modo === 'renovar' ? `Renova por ${c.plano.vale}${LIC.ate && hoje() <= LIC.ate ? `, a partir de ${dataBR(addDias(LIC.ate, 1))}` : ''}.`
     : `${din0(c.imoveis)} para liberar ${plurImoveis(c.q)}, uma vez só, mais ${din0(c.plano.valor)} do ${c.plano.fala}. Depois é só renovar a mensalidade.`;
-  return `<div class="pg-total">${valorPg('Total deste Pix', c.valor)}<p class="pg-nota">${nota}</p></div>`;
+  return `<div class="pg-total">${valorPg('Total a pagar', c.valor)}<p class="pg-nota">${nota}</p></div>`;
 }
-/* o Pix do valor certo: QR (quando tem pronto), copia e cola e a chave */
+/* o aceite dos termos vem antes do pagamento. Marcou, fica guardado no painel; quem já aceitou esta versão e está liberado vê só o lembrete */
+function pgAceite() {
+  if (aceitou() && liberado()) return `<p class="pg-aceito">Vale o que está nos ${linkTermos()}, aceitos em ${dataBR(S.termos.em)}.</p>`;
+  return `<div class="pg-aceite"><label><input type="checkbox" name="aceite" data-a="lic-aceite"${aceitou() ? ' checked' : ''}><span>Li e aceito os ${linkTermos()}.</span></label>
+      <p class="pg-aceite-erro" role="alert" hidden>Marque esta caixa para pagar.</p></div>`;
+}
+/* tentou pagar sem marcar o aceite: leva até a caixa e diz o que falta */
+function pedirAceite(el) {
+  const cx = el.closest('.pg-corpo')?.querySelector('.pg-aceite'); if (!cx) return;
+  cx.classList.add('falta'); cx.querySelector('.pg-aceite-erro').hidden = false;
+  cx.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  cx.querySelector('input').focus({ preventScroll: true });
+}
+/* o código chegou (ou os termos mudaram) e falta o aceite: pede em uma folha e segue de onde parou */
+function folhaAceite(cod = '') {
+  folha('Termos e condições', `<p class="calmo">${cod ? 'Antes de liberar o painel, confirme' : 'Confirme'} que você leu e aceita os ${linkTermos('termos e condições do Chave')}.</p>
+    <p class="dica">Eles dizem o que o painel faz, quanto custa, como funciona a mensalidade e até onde vai a responsabilidade de cada parte.</p>`, {
+    rodape: `<footer class="folha-pe"><button class="btn largo" type="button" data-a="lic-aceitar" data-cod="${esc(cod)}">Li e aceito</button></footer>`,
+  });
+}
+/* o pagamento do valor certo. Pix: QR (quando tem pronto), copia e cola e a chave. Cartão: o link de pagamento. */
 function pgPix(c) {
   const chave = `<span>${esc(PIX.chave)}</span><br><button class="btn-mini" type="button" data-a="lic-chave">${ic('copiar')}Copiar a chave</button>`;
-  return `<div class="pg-pix">${QR_PIX.has(c.valor) ? `<img class="trava-qr" src="qr/pix-${c.valor}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(c.valor)}">` : ''}
+  const link = PIX.cartao[c.valor];
+  return `<div class="pg-pix">${QR_PIX.has(c.valor) ? `<p class="pg-qr"><img class="trava-qr" src="qr/pix-${c.valor}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(c.valor)}"></p>` : ''}
       <button class="btn btn-ouro largo" type="button" data-a="lic-pix" data-valor="${c.valor}">${ic('copiar')}Copiar o Pix copia e cola</button>
-      <p class="trava-chave">Ou faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p></div>`;
+      <p class="trava-chave">Ou faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p>
+      <p class="pg-ou"><span>ou</span></p>
+      <a class="btn btn-sec largo pg-cartao-btn" href="${link ? esc(link) : whatsPix(msgCartao(c))}" target="_blank" rel="noopener" data-a="lic-link">${ic('cartao')}Pagar no cartão de crédito</a>
+      <p class="pg-nota pg-centro">${link ? `Abre a página de pagamento de ${din0(c.valor)}. Depois de pagar, mande o comprovante.` : `Você pede pelo WhatsApp e recebe o link para pagar ${din0(c.valor)} no cartão.`}</p></div>`;
 }
-const pgMeio = c => `${c.modo === 'renovar' ? '' : pgConta(c)}${c.modo === 'mais' ? '' : pgPlanos(c) + pgTotal(c)}${pgPix(c)}`;
+const pgMeio = c => `${c.modo === 'renovar' ? '' : pgConta(c)}${c.modo === 'mais' ? '' : pgPlanos(c) + pgTotal(c)}${pgAceite()}${pgPix(c)}`;
 function corpoPagar(modo, emFolha = false) {
   const c = contaPagar(modo);
-  return `<div class="pg-corpo" data-modo="${modo}">
+  return `<div class="pg-corpo${aceitou() ? ' aceito' : ''}" data-modo="${modo}">
     <div class="pg-meio">${pgMeio(c)}</div>
     <div class="trava-num"><span>Número do seu painel</span><b>${fmtPid(S.pid)}</b></div>
-    <a class="btn btn-sec largo pg-comprovante" href="${whatsPix(msgComprovante(c))}" target="_blank" rel="noopener">${ic('balao')}Já paguei: mandar o comprovante</a>
+    <a class="btn btn-sec largo pg-comprovante" href="${whatsPix(msgComprovante(c))}" target="_blank" rel="noopener" data-a="lic-link">${ic('balao')}Já paguei: mandar o comprovante</a>
     ${emFolha ? '<div class="trava-form">' : '<form class="trava-form" data-form="liberar" novalidate>'}
       <label class="campo"><span>Recebeu o código de liberação?</span><textarea name="codigo" rows="3" class="codigo-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cole aqui o código ou a mensagem inteira"></textarea></label>
       <p class="dica erro" id="trava-erro" role="alert" hidden></p>
@@ -1623,15 +1665,14 @@ function viewTrava() {
   const topo = {
     novo: ['Libere o seu painel', precoPagar(PIX.preco, 'por imóvel', `+ R$&nbsp;${mensal} por mês`), `Os imóveis você paga uma vez. A mensalidade é uma só, pelo painel inteiro, e sai mais barata nos planos de 3 meses e de 1 ano.${S.imoveis.length > 1 ? ` Este painel já tem ${S.imoveis.length} imóveis.` : ''}`],
     renovar: ['Renove o seu painel', precoPagar(mensal, 'por mês'), `Você não renovou a mensalidade deste mês: ela venceu em ${LIC.ate ? dataLonga(LIC.ate) : ''}. Os seus dados continuam guardados neste aparelho.`],
-    mais: ['Libere mais imóveis', precoPagar(PIX.preco, 'por imóvel a mais'), `A liberação deste painel cobre ${plurImoveis(LIC.n)} e ele tem ${S.imoveis.length}. Você paga só a diferença, em um Pix.`],
+    mais: ['Libere mais imóveis', precoPagar(PIX.preco, 'por imóvel a mais'), `A liberação deste painel cobre ${plurImoveis(LIC.n)} e ele tem ${S.imoveis.length}. Você paga só a diferença.`],
   }[modo];
   return `<div class="trava-caixa pg">
-    <div class="pg-topo"><svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg><h2 class="pg-olho" id="trava-t" tabindex="-1">${topo[0]}</h2></div>
+    <div class="pg-topo"><svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.2" class="marca-bg"/><g transform="translate(4.125 3.94) scale(.04637)"><path class="marca-casa" d="M96 232 256 96l160 136v168a26 26 0 0 1-26 26H122a26 26 0 0 1-26-26Z"/><g class="marca-fura"><circle cx="256" cy="232" r="40"/><path d="M256 272v120M256 332h40M256 384h32"/></g></g></svg><h2 class="pg-olho" id="trava-t" tabindex="-1">${topo[0]}</h2></div>
     ${topo[1]}
     <p class="pg-sub">${topo[2]}</p>
-    ${modo === 'novo' ? `<ul class="pg-lista"><li>${ic('check')}Calendário, financeiro, tarefas e mensagens: tudo incluído.</li><li>${ic('check')}A liberação chega pelo WhatsApp, depois do comprovante.</li></ul>` : ''}
+    ${modo === 'novo' ? `<ul class="pg-lista"><li>Calendário, financeiro, tarefas e mensagens estão incluídos.</li><li>A liberação chega pelo WhatsApp, depois do pagamento.</li></ul>` : ''}
     ${corpoPagar(modo)}
-    <p class="pg-termos">Ao pagar, você concorda com os <a class="link" href="termos.html" target="_blank" rel="noopener">termos e condições</a>.</p>
     <div class="trava-pe">${S.imoveis.length ? `<button class="btn-mini" type="button" data-a="backup">${ic('baixar')}Baixar backup</button>` : ''}<button class="btn-mini" type="button" data-a="carregar-exemplo">Voltar ao exemplo</button><button class="btn-mini" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button></div>
   </div>`;
 }
@@ -1639,16 +1680,14 @@ function viewTrava() {
 const abrirMais = () => { ui.qtd = 1; folhaMais(); };
 function folhaMais() {
   folha('Libere mais imóveis', `<div class="pg pg-cartao">
-      <p class="pg-olho">Mais imóveis</p>
       ${precoPagar(PIX.preco, 'por imóvel a mais')}
-      <p class="pg-sub">O seu painel está liberado para ${plurImoveis(LIC.n)}, e você já usa ${S.imoveis.length}. Você paga só a diferença, em um Pix. A mensalidade não muda.</p>
+      <p class="pg-sub">O seu painel está liberado para ${plurImoveis(LIC.n)}, e você já usa ${S.imoveis.length}. Você paga só a diferença. A mensalidade não muda.</p>
       ${corpoPagar('mais', true)}
     </div>`, { attrs: 'data-form="liberar"', refazer: folhaMais, rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Agora não</button></footer>` });
 }
 /* renovar antes de vencer (pelo aviso do Início ou pelos Ajustes): o período novo começa quando o atual termina */
 function folhaRenovar() {
   folha('Renovar a mensalidade', `<div class="pg pg-cartao">
-      <p class="pg-olho">Mensalidade</p>
       ${precoPagar(PIX.planos[0].valor, 'por mês')}
       <p class="pg-sub">A mensalidade deste painel está paga até ${dataLonga(LIC.ate)}. Renovando agora, o período novo começa quando este terminar.</p>
       ${corpoPagar('renovar', true)}
@@ -1760,9 +1799,9 @@ dlg.addEventListener('submit', e => {
   fechar();
   if (volta) volta();
 });
-function confirmar(titulo, texto, botao, fn) {
+function confirmar(titulo, texto, botao, fn, cls = 'btn-perigo') {
   folha(titulo, `<p class="calmo">${texto}</p>`, {
-    rodape: `<footer class="folha-pe duplo"><button class="btn btn-sec" type="button" data-a="fechar">Voltar</button><button class="btn btn-perigo" type="button" data-a="confirmar-ok">${botao}</button></footer>`,
+    rodape: `<footer class="folha-pe duplo"><button class="btn btn-sec" type="button" data-a="fechar">Voltar</button><button class="btn ${cls}" type="button" data-a="confirmar-ok">${botao}</button></footer>`,
   });
   confirmarFn = fn;
 }
@@ -2176,7 +2215,7 @@ function blocoNuvem() {
     return bloco('Nuvem e outros aparelhos', `<p class="calmo">Hoje tudo fica só neste aparelho. Ligue a nuvem para usar o painel no celular e no computador ao mesmo tempo${infoServidor?.ia ? ', ganhar o link que fecha as datas no Airbnb e no Booking e receber o resumo do dia escrito pela IA' : ' e ganhar o link que fecha as datas no Airbnb e no Booking'}.</p>
       <p class="nota-ic">${ic('cadeado')}<span>Os dados vão cifrados com um código que só você tem. Nem quem cuida do servidor consegue ler.</span></p>
       <div class="botoes">${S.exemplo ? '' : `<button class="btn" type="button" data-a="criar-conta">${ic('nuvem')}Ligar a nuvem</button>`}<button class="btn btn-sec" type="button" data-a="entrar-conta">${ic('chave')}Já tenho um código</button></div>
-      ${S.exemplo ? '<p class="dica">Para ligar a nuvem com os seus dados, toque antes em Começar do zero.</p>' : ''}`);
+      ${S.exemplo ? '<p class="dica">Para ligar a nuvem com os seus dados, toque antes em Começar o meu painel.</p>' : ''}`);
   }
   const e = estadoNuvem();
   const ia = S.perfil.ia === false ? 'Desligado' : !infoServidor ? 'Conferindo…' : infoServidor.ia ? 'Ligado. Escreve o resumo do Início uma vez por dia.' : 'Ainda não ligado no servidor';
@@ -2298,7 +2337,7 @@ function verCalendarios(id) {
     <p class="calmo">Com o link do painel colado nas plataformas, uma reserva direta, ou de outra plataforma, fecha as datas lá também. Ninguém reserva o mesmo dia duas vezes.</p>
     ${exportar}`,
   { attrs: 'data-form="calendarios"', refazer: () => verCalendarios(id), rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Pronto</button></footer>`, enviar: fd => {
-    if (S.exemplo) { erro('No exemplo, o painel não busca calendários. Toque em "Começar do zero", cadastre o seu imóvel e cole o link aqui.'); return false; }
+    if (S.exemplo) { erro('No exemplo, o painel não busca calendários. Toque em "Começar o meu painel", cadastre o seu imóvel e cole o link aqui.'); return false; }
     const bruto = String(fd.get('url') || '').trim();
     if (!bruto) { erro('Cole o link do calendário.'); return false; }
     const u = urlCalendario(bruto);
@@ -2579,11 +2618,19 @@ const ACOES = {
   },
 
   backup: () => { baixar(`painel-backup-${hoje()}.json`, JSON.stringify(S, null, 1), 'application/json'); toast('Backup baixado. Guarde o arquivo num lugar seguro.'); },
-  'lic-pix': b => { const v = Number(b.dataset.valor); if (v > 0) copiar(pixCopiaECola(v), 'Pix copiado. Cole no app do seu banco, em Pix copia e cola.'); }, // o botão leva o valor que está na tela
+  'lic-pix': b => { if (!aceitou()) return pedirAceite(b); const v = Number(b.dataset.valor); if (v > 0) copiar(pixCopiaECola(v), 'Pix copiado. Cole no app do seu banco, em Pix copia e cola.'); }, // o botão leva o valor que está na tela
+  'lic-link': (b, e) => { if (!aceitou()) { e.preventDefault(); pedirAceite(b); } }, // cartão e comprovante abrem o WhatsApp, mas só depois do aceite
+  'lic-aceite': b => {
+    if (b.checked) aceitar(); else { delete S.termos; salvar(); }
+    b.closest('.pg-corpo').classList.toggle('aceito', b.checked);
+    const cx = b.closest('.pg-aceite'); cx.classList.remove('falta'); cx.querySelector('.pg-aceite-erro').hidden = true;
+  },
+  'lic-aceitar': b => { aceitar(); fechar(); if (b.dataset.cod) liberarCom(b.dataset.cod, true); else { render(); toast('Aceite registrado.'); } },
+  'ver-termos': () => folhaAceite(),
   'lic-qtd': b => { const raiz = b.closest('.pg-corpo'); if (!raiz) return; ui.qtd = Number(b.dataset.q) || 1; repintarPagar(raiz, b.dataset.foco || '+'); },
   'lic-plano': b => { const raiz = b.closest('.pg-corpo'); if (!raiz) return; ui.plano = b.dataset.plano; repintarPagar(raiz, b.dataset.foco); },
   renovar: () => { if (liberado() && LIC.ate) folhaRenovar(); },
-  'lic-chave': () => copiar(PIX.chave, 'Chave Pix copiada'),
+  'lic-chave': b => { if (!aceitou()) return pedirAceite(b); copiar(PIX.chave, 'Chave Pix copiada'); },
   'mais-imoveis': abrirMais,
   'lic-copiar': b => copiar(b.dataset.cod, 'Código copiado'),
   'carregar-exemplo': () => {
@@ -2591,11 +2638,16 @@ const ACOES = {
     if ((S.imoveis.length || S.casas.length || S.leiloes.length) && !S.exemplo) confirmar('Trocar tudo pelo exemplo?', 'O exemplo entra no lugar do que você anotou. Baixe um backup antes, se quiser guardar.', 'Trocar pelo exemplo', carregar);
     else carregar();
   },
-  'comecar-zero': () => confirmar('Apagar tudo e começar do zero?', S.exemplo ? 'O exemplo some e o painel fica vazio, pronto para os seus imóveis.' : `Imóveis, reservas, tarefas${vendasLigada() ? ', despesas, casas à venda e leilões' : ' e despesas'} somem deste aparelho${nuvem ? ', da nuvem e dos outros aparelhos ligados à conta' : ''}. Baixe um backup antes, se quiser guardar.`, 'Apagar tudo', () => {
-    const { nome, tema } = S.perfil;
-    mudar(() => { const s = novoPainel(); s.perfil.nome = nome; s.perfil.tema = tema; S = s; }, 'Painel zerado');
-    irPara(inicioDaArea());
-  }),
+  'comecar-zero': () => {
+    const zerar = () => {
+      const { nome, tema } = S.perfil;
+      mudar(() => { const s = novoPainel(); s.perfil.nome = nome; s.perfil.tema = tema; S = s; }, 'Painel zerado');
+      irPara(inicioDaArea());
+    };
+    // saindo do exemplo: quem ainda não liberou este aparelho fica sabendo que o próximo passo é o pagamento
+    if (S.exemplo) return confirmar('Começar o seu painel?', `O exemplo some e o painel fica vazio, pronto para os seus imóveis.${licAparelho()?.codigo ? '' : ` O próximo passo é a liberação: R$&nbsp;${PIX.preco} por imóvel + R$&nbsp;${PIX.planos[0].valor} por mês, por Pix ou cartão.`}`, 'Começar o meu painel', zerar, '');
+    confirmar('Apagar tudo e começar do zero?', `Imóveis, reservas, tarefas${vendasLigada() ? ', despesas, casas à venda e leilões' : ' e despesas'} somem deste aparelho${nuvem ? ', da nuvem e dos outros aparelhos ligados à conta' : ''}. Baixe um backup antes, se quiser guardar.`, 'Apagar tudo', zerar);
+  },
 
   'cal-mes': b => { const d = Number(b.dataset.d); ui.mes = d ? addMes(ui.mes, d) : mesDe(hoje()); ui.calScroll = null; render(); },
   'fin-mes': b => { const d = Number(b.dataset.d); ui.finMes = d ? addMes(ui.finMes, d) : mesDe(hoje()); render(); },
@@ -2619,7 +2671,7 @@ const marcaDe = b => `${b.dataset.a}|${b.dataset.id || b.dataset.d || b.dataset.
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const fn = ACOES[b.dataset.a]; if (!fn) return;
-  if (b.tagName === 'A' && b.dataset.a !== 'abrir-whats') e.preventDefault();
+  if (b.tagName === 'A' && !['abrir-whats', 'lic-link'].includes(b.dataset.a)) e.preventDefault(); // esses dois seguem o link
   const marca = marcaDe(b);
   fn(b, e);
   // a tela foi refeita e o botão clicado sumiu: devolve o foco ao botão equivalente
@@ -2633,7 +2685,7 @@ document.addEventListener('submit', e => {
     S = modo === 'exemplo' ? exemplo() : novoPainel();
     S.boasVindas = false; S.perfil.nome = nome; S.perfil.tema = tema;
     irPara(naV ? 'v-inicio' : 'inicio');
-    salvar().then(() => (modo === 'exemplo' ? null : conferirLicenca())).then(() => { if (!falhouSalvar && !armaz.privado && !travado()) toast(modo === 'exemplo' ? 'Exemplo carregado. Para apagar, toque em Começar do zero.' : naV ? 'Tudo pronto. Comece cadastrando uma casa ou um leilão.' : 'Tudo pronto. Comece cadastrando o seu imóvel.'); });
+    salvar().then(() => (modo === 'exemplo' ? null : conferirLicenca())).then(() => { if (!falhouSalvar && !armaz.privado && !travado()) toast(modo === 'exemplo' ? 'Exemplo carregado. Para usar com os seus imóveis, toque em Começar o meu painel.' : naV ? 'Tudo pronto. Comece cadastrando uma casa ou um leilão.' : 'Tudo pronto. Comece cadastrando o seu imóvel.'); });
     return;
   }
   if (e.target.dataset.form === 'liberar') {
