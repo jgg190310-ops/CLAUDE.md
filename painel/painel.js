@@ -2603,6 +2603,8 @@ if (document.fonts?.ready) document.fonts.ready.then(() => { if (ui.aba === 'cal
 (async () => {
   const pedida = abaDoEndereco(); // com #vendas, liga a área neste aparelho
   S = await carregar();
+  // link da página de vendas (#exemplo): quem ainda não tem painel neste aparelho cai direto no exemplo, sem passar pela apresentação
+  if (pedida === 'exemplo' && S.boasVindas) { const tema = S.perfil.tema; S = exemplo(); S.boasVindas = false; S.perfil.tema = tema; }
   ui.aba = ABAS.includes(pedida) && (!pedida.startsWith('v-') || vendasLigada()) ? pedida : vendasLigada() && lsLer(K_AREA) === 'v' ? 'v-inicio' : 'inicio';
   await Promise.all([conferirArmazenamento(), carregarNuvem()]);
   pronto = true;
