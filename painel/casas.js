@@ -1263,7 +1263,7 @@ function intro(preco, marca) {
       <ol class="intro-passos">
         <li><span><b>Veja o exemplo.</b> Cinco casas inventadas e três leilões, para você mexer à vontade.</span></li>
         <li><span><b>Comece com as suas casas.</b> Cadastre a que você comprou ou o leilão que está de olho.</span></li>
-        <li><span><b>Libere o painel.</b> ${esc(preco)}, e ele é seu.</span></li>
+        <li><span><b>Libere o painel.</b> ${esc(preco)}.</span></li>
       </ol>
       <div class="bv-botoes">
         <button class="btn largo" type="submit" form="bv-form" name="modo" value="exemplo">Ver o exemplo</button>

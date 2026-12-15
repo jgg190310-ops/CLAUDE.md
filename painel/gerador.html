@@ -21,8 +21,11 @@
   label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; font-weight: 500; color: var(--ink-2); }
   textarea { font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; min-height: 88px; resize: vertical; }
   textarea:focus { outline: none; border-color: var(--ink); }
-  input[type=number] { font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; width: 100%; box-sizing: border-box; }
-  input[type=number]:focus { outline: none; border-color: var(--ink); }
+  input[type=number], input[type=date] { font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; width: 100%; box-sizing: border-box; }
+  input[type=number]:focus, input[type=date]:focus { outline: none; border-color: var(--ink); }
+  input[type=date] { min-height: 48px; -webkit-appearance: none; appearance: none; }
+  .marcar { flex-direction: row; align-items: center; gap: 10px; font-size: .92rem; color: var(--ink); }
+  .marcar input { width: 22px; height: 22px; flex: none; accent-color: var(--ink); }
   button, .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--ink); background: var(--ink); color: var(--surface); font: 600 1rem system-ui, sans-serif; text-decoration: none; cursor: pointer; width: 100%; }
   .sec { background: var(--surface); color: var(--ink); border-color: var(--line-2); }
   .num { font: 600 1.3rem ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; color: var(--ink); }
@@ -76,12 +79,17 @@
 
     <form class="caixa" id="f" style="margin-top:16px">
       <label>Cole a mensagem do cliente (ou só o número do painel)
-        <textarea name="txt" id="txt" autocomplete="off" spellcheck="false" placeholder="Ex.: Olá! Fiz o Pix do Chave: R$ 300 por 2 imóveis. O número do meu painel é K7M2-QX9P."></textarea>
+        <textarea name="txt" id="txt" autocomplete="off" spellcheck="false" placeholder="Ex.: Olá! Fiz o Pix do Chave: R$ 350 (R$ 300 por 2 imóveis + R$ 50 do plano mensal). O número do meu painel é K7M2-QX9P."></textarea>
       </label>
       <label>Quantos imóveis ficam liberados, no total
         <input name="n" id="n" type="number" inputmode="numeric" min="1" max="200" placeholder="O gerador lê da mensagem; confira">
       </label>
+      <label>Mensalidade paga até
+        <input name="ate" id="ate" type="date">
+      </label>
+      <label class="marcar"><input type="checkbox" name="sem" id="sem">Sem mensalidade (cliente antigo, que pagou uma vez só)</label>
       <p class="aviso" id="conta-pix" hidden></p>
+      <p class="erro" id="alerta" hidden></p>
       <p class="erro" id="erro" role="alert" hidden></p>
       <button type="submit">Gerar a liberação</button>
     </form>
@@ -148,19 +156,58 @@ async function abrirChave(privTxt) {
   const raw = new Uint8Array([4, ...deB64url(jwk.x), ...deB64url(jwk.y)]);
   return { priv, pub: btoa(String.fromCharCode(...raw)), txt: privTxt };
 }
-// o código leva a quantidade de imóveis pagos (1 byte) e a assinatura do número do painel com essa quantidade
-async function liberacao(pid, n) {
-  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chave.priv, new TextEncoder().encode(`chave|2|${pid}|${n}`));
-  return b32(new Uint8Array([n, ...new Uint8Array(sig)]));
+// O código leva a quantidade de imóveis (1 byte), a validade da mensalidade (2 bytes: dias desde DIA0) e a assinatura
+// do número do painel com as duas coisas. Para cliente antigo, sem mensalidade, vai só a quantidade e a assinatura.
+const DIA0 = '2026-01-01', PRECO = 150;
+const PLANOS = [{ meses: 1, valor: 50, nome: 'plano mensal' }, { meses: 3, valor: 135, nome: 'plano de 3 meses' }, { meses: 12, valor: 500, nome: 'plano de 1 ano' }];
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hoje = () => iso(new Date());
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dataBR = s => (s ? s.split('-').reverse().join('/') : '');
+const diasDesde0 = s => Math.round((parse(s) - parse(DIA0)) / 864e5);
+const reais = v => v.toLocaleString('pt-BR');
+const imoveisTxt = n => `${n} ${n === 1 ? 'imóvel' : 'imóveis'}`;
+// soma meses do calendário, sem pular para o mês seguinte quando o dia não existe (31/01 + 1 mês = 28/02)
+function maisMeses(s, n) { const d = parse(s), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); }
+async function liberacao(pid, n, ate) {
+  const dias = ate ? diasDesde0(ate) : -1;
+  const msg = ate ? `chave|3|${pid}|${n}|${dias}` : `chave|2|${pid}|${n}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, chave.priv, new TextEncoder().encode(msg));
+  return b32(new Uint8Array(ate ? [n, dias >> 8, dias & 255, ...new Uint8Array(sig)] : [n, ...new Uint8Array(sig)]));
 }
-// "por 2 imóveis" (painel novo) ou "para 3 imóveis" (aumento): vale a última quantidade citada
+// "por 2 imóveis" (painel novo) ou "para 3 imóveis" (aumento e renovação): vale a última quantidade citada
 function acharImoveis(txt) {
   let n = 0; const re = /(?:por|para)\s+(\d{1,3})\s+im[óo]ve/gi, t = String(txt || '');
   for (let m; (m = re.exec(t));) n = Number(m[1]);
   return n;
 }
-const PRECO = 150;
-const reais = v => v.toLocaleString('pt-BR');
+/* o que a mensagem do painel conta: que tipo de pedido é, quantos meses pagou, até quando já estava pago e quanto diz ter pago */
+function lerPedido(txt) {
+  const t = String(txt || '');
+  const meses = /plano mensal|renovar por 1 m[êe]s/i.test(t) ? 1 : /plano de 3 meses|renovar por 3 meses/i.test(t) ? 3 : /plano de 1 ano|renovar por 1 ano/i.test(t) ? 12 : 0;
+  const d = /paga até (\d{2})\/(\d{2})\/(\d{4})/i.exec(t), v = /Pix do Chave:\s*R\$\s*([\d.]+)/i.exec(t), de = /passar de\s+(\d{1,3})\s+im[óo]ve/i.exec(t);
+  return { n: acharImoveis(t), de: de ? Number(de[1]) : 0, meses, pagoAte: d ? `${d[3]}-${d[2]}-${d[1]}` : '', tipo: /para renovar/i.test(t) ? 'renovar' : /para passar de/i.test(t) ? 'mais' : meses ? 'novo' : '', disse: v ? Number(v[1].replace(/\./g, '')) : 0 };
+}
+// até quando fica pago: quem renova antes de vencer soma a partir do fim do período atual; quem já venceu (ou é novo), a partir de hoje
+const validadeSugerida = p => (p.meses ? maisMeses(p.pagoAte && p.pagoAte > hoje() ? p.pagoAte : hoje(), p.meses) : p.pagoAte);
+function valorEsperado(p, n, antes) {
+  const plano = PLANOS.find(x => x.meses === p.meses);
+  if (p.tipo === 'novo' && plano) return PRECO * n + plano.valor;
+  if (p.tipo === 'renovar' && plano) return plano.valor;
+  if (p.tipo === 'mais' && (p.de || (antes && antes.n))) return PRECO * Math.max(0, n - (p.de || antes.n)); // a diferença: de quantos imóveis para quantos
+  return 0;
+}
+/* confere a mensagem com o que este gerador já liberou para o mesmo painel: a mensagem pode ter sido mexida */
+function estranhezas(p, n, pid, antes) {
+  const out = [];
+  if (antes && antes.n && p.tipo === 'mais' && p.de && p.de > antes.n) out.push(`Neste celular, o painel ${fmtPid(pid)} foi liberado para ${imoveisTxt(antes.n)}. A mensagem diz que ele já tinha ${p.de}.`);
+  if (antes && antes.n && p.tipo === 'renovar' && n > antes.n) out.push(`Neste celular, o painel ${fmtPid(pid)} foi liberado para ${imoveisTxt(antes.n)}. A mensagem diz ${n}.`);
+  if (antes && antes.ate && p.pagoAte && p.pagoAte > antes.ate) out.push(`Neste celular, a mensalidade deste painel foi liberada até ${dataBR(antes.ate)}. A mensagem diz ${dataBR(p.pagoAte)}.`);
+  if (antes && p.tipo === 'novo') out.push(`Este painel já foi liberado aqui antes (${antes.n ? imoveisTxt(antes.n) : 'sem a quantidade'}${antes.ate ? `, até ${dataBR(antes.ate)}` : ''}). Confira se não é uma renovação.`);
+  const conta = valorEsperado(p, n, antes);
+  if (conta && p.disse && conta !== p.disse) out.push(`A mensagem fala em R$ ${reais(p.disse)}, mas a conta dá R$ ${reais(conta)}.`);
+  return out;
+}
 // a chave já está no painel? (o painel guarda as chaves públicas aceitas no painel.js)
 let noPainel = false;
 async function conferirPainel() {
@@ -172,7 +219,7 @@ function historico() {
   let h = [];
   try { h = JSON.parse(ler(K_HIST)) || []; } catch (e) { h = []; }
   $('#hist-caixa').hidden = !h.length;
-  $('#hist').innerHTML = h.slice(0, 30).map(x => `<li><b>${fmtPid(x.pid)}</b><span>${x.n ? x.n + (x.n === 1 ? ' imóvel · ' : ' imóveis · ') : ''}${new Date(x.em).toLocaleDateString('pt-BR')}</span></li>`).join('');
+  $('#hist').innerHTML = h.slice(0, 30).map(x => `<li><b>${fmtPid(x.pid)}</b><span>${[x.n ? imoveisTxt(x.n) : '', x.ate ? `até ${dataBR(x.ate)}` : x.n ? 'sem mensalidade' : '', new Date(x.em).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ')}</span></li>`).join('');
   return h;
 }
 async function mostrar() {
@@ -203,35 +250,49 @@ $('#btn-restaurar').addEventListener('click', async () => {
 $('#btn-pub').addEventListener('click', () => copiarTexto(chave.pub, '#pub-copiado', 'Copiado. Agora mande para o Claude.'));
 $('#btn-backup').addEventListener('click', () => copiarTexto(`Cópia de segurança do gerador do Chave. Não mande para ninguém.\n${chave.txt}`, '#backup-copiado', 'Copiado. Cole nas suas notas e guarde.'));
 
-let mensagem = '';
+let mensagem = '', ateMexido = false;
+const ultimaDe = pid => { let h = []; try { h = JSON.parse(ler(K_HIST)) || []; } catch (e) { h = []; } return h.find(x => x.pid === pid) || null; };
 $('#f').addEventListener('submit', async e => {
   e.preventDefault();
   const erro = $('#erro'); erro.hidden = true; $('#resultado').hidden = true; $('#copiado').textContent = '';
-  const fd = new FormData(e.target), pid = acharPid(fd.get('txt'));
-  if (!pid) { erro.textContent = 'Não achei o número do painel. Ele tem 8 letras e números, assim: K7M2-QX9P.'; erro.hidden = false; return; }
-  const n = Math.floor(Number(fd.get('n')) || acharImoveis(fd.get('txt')));
-  if (!(n >= 1 && n <= 200)) { erro.textContent = 'Não achei quantos imóveis o cliente pagou. Escreva o número no campo "Quantos imóveis ficam liberados".'; erro.hidden = false; $('#n').focus(); return; }
-  const cod = await liberacao(pid, n);
+  const falha = (msg, foco) => { erro.textContent = msg; erro.hidden = false; if (foco) $(foco).focus(); };
+  const fd = new FormData(e.target), pid = acharPid(fd.get('txt')), p = lerPedido(fd.get('txt'));
+  if (!pid) return falha('Não achei o número do painel. Ele tem 8 letras e números, assim: K7M2-QX9P.');
+  const n = Math.floor(Number(fd.get('n')) || p.n);
+  if (!(n >= 1 && n <= 200)) return falha('Não achei quantos imóveis o cliente pagou. Escreva o número no campo "Quantos imóveis ficam liberados".', '#n');
+  const sem = $('#sem').checked, ate = sem ? '' : String(fd.get('ate') || '');
+  if (!sem && !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return falha('Falta dizer até quando a mensalidade fica paga. Escolha a data, ou marque "Sem mensalidade" se for cliente antigo.', '#ate');
+  if (ate && !(diasDesde0(ate) >= 0 && diasDesde0(ate) < 65536)) return falha('Essa data não serve. Escolha uma data de 2026 em diante.', '#ate');
+  const cod = await liberacao(pid, n, ate);
   const link = new URL('./', location.href).href + '#liberar=' + cod;
-  mensagem = `Pagamento confirmado, obrigado! Seu painel fica liberado para ${n} ${n === 1 ? 'imóvel' : 'imóveis'}.\n\nToque no link para liberar o seu painel:\n${link}\n\nSe o painel abrir sem liberar, copie o código abaixo e cole em "Recebeu o código de liberação?":\n${cod}`;
+  mensagem = `Pagamento confirmado, obrigado! Seu painel fica liberado para ${imoveisTxt(n)}${ate ? `, com a mensalidade paga até ${dataBR(ate)}` : ''}.\n\nToque no link para liberar o seu painel:\n${link}\n\nSe o painel abrir sem liberar, copie o código abaixo e cole em "Recebeu o código de liberação?":\n${cod}`;
   $('#num').textContent = fmtPid(pid);
-  $('#num-imoveis').textContent = `${n} ${n === 1 ? 'imóvel' : 'imóveis'} (R$ ${reais(n * PRECO)} no total)`;
+  $('#num-imoveis').textContent = `${imoveisTxt(n)} · ${ate ? `até ${dataBR(ate)}` : 'sem mensalidade'}`;
   $('#msg').textContent = mensagem;
   $('#ainda-nao').hidden = noPainel;
   $('#whats').href = 'https://wa.me/?text=' + encodeURIComponent(mensagem);
   $('#resultado').hidden = false;
   const h = historico().filter(x => x.pid !== pid);
-  h.unshift({ pid, n, em: Date.now() });
+  h.unshift({ pid, n, ate, em: Date.now() });
   gravar(K_HIST, JSON.stringify(h.slice(0, 200)));
   historico();
 });
+/* enquanto a mensagem é colada: preenche a validade, mostra quanto conferir no banco e o que não bate com o histórico */
 function atualizarConta() {
-  const nTxt = acharImoveis($('#txt').value), n = Number($('#n').value) || nTxt, el = $('#conta-pix');
-  if (!n) { el.hidden = true; return; }
-  if (nTxt && !$('#n').value) $('#n').placeholder = String(nTxt);
-  el.textContent = `${n} ${n === 1 ? 'imóvel' : 'imóveis'} = R$ ${reais(n * PRECO)} no total. Se o cliente já tinha imóveis liberados, confira só a diferença no Pix.`; el.hidden = false;
+  const txt = $('#txt').value, p = lerPedido(txt), pid = acharPid(txt), n = Number($('#n').value) || p.n, antes = pid ? ultimaDe(pid) : null;
+  if (p.n && !$('#n').value) $('#n').placeholder = String(p.n);
+  if (!ateMexido) $('#ate').value = validadeSugerida(p);
+  const sem = $('#sem').checked, ate = sem ? '' : $('#ate').value, conta = valorEsperado(p, n, antes), el = $('#conta-pix'), al = $('#alerta');
+  $('#ate').disabled = sem;
+  const partes = [];
+  if (conta || p.disse) partes.push(`Confira no banco: R$ ${reais(conta || p.disse)}${p.tipo === 'novo' ? ` (${imoveisTxt(n)} + ${PLANOS.find(x => x.meses === p.meses).nome})` : p.tipo === 'renovar' ? ` (${PLANOS.find(x => x.meses === p.meses).nome})` : ''}.`);
+  if (n) partes.push(`O código libera ${imoveisTxt(n)}${ate ? `, com a mensalidade paga até ${dataBR(ate)}` : sem ? ', sem mensalidade' : ''}.`);
+  el.textContent = partes.join(' '); el.hidden = !partes.length;
+  const est = n && pid ? estranhezas(p, n, pid, antes) : [];
+  al.textContent = est.length ? 'Atenção: ' + est.join(' ') : ''; al.hidden = !est.length;
 }
-$('#txt').addEventListener('input', atualizarConta); $('#n').addEventListener('input', atualizarConta);
+$('#txt').addEventListener('input', () => { ateMexido = false; atualizarConta(); }); $('#n').addEventListener('input', atualizarConta); $('#sem').addEventListener('change', atualizarConta);
+$('#ate').addEventListener('input', () => { ateMexido = true; atualizarConta(); });
 $('#copiar').addEventListener('click', () => copiarTexto(mensagem, '#copiado', 'Mensagem copiada. Cole na conversa do cliente.'));
 
 (async () => {

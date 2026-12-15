@@ -898,6 +898,10 @@ function alertas() {
     if (s.st === 'vencida') out.push({ nivel: 'serio', titulo: `Conta vencida: ${c.nome}`, sub: `${nomeImovel(c.imovel)} · venceu ${rotDia(s.venc).toLowerCase()} · ${din0(c.valor)}`, acao: 'pagar-conta', id: c.id, botao: 'Pagar' });
     else if (s.st === 'aberta' && difDias(s.venc, t) <= 3) out.push({ nivel: 'aviso', titulo: `${c.nome} vence ${rotDia(s.venc).toLowerCase()}`, sub: `${nomeImovel(c.imovel)} · ${din0(c.valor)}`, acao: 'pagar-conta', id: c.id, botao: 'Pagar' });
   }
+  if (!S.exemplo && liberado() && LIC.ate && difDias(LIC.ate, t) <= 5) {
+    const d = difDias(LIC.ate, t);
+    out.push({ nivel: d <= 1 ? 'serio' : 'aviso', titulo: `A mensalidade do painel vence ${d <= 0 ? 'hoje' : d === 1 ? 'amanhã' : `em ${d} dias`}`, sub: `Está paga até ${dataLonga(LIC.ate)}. Renove para o painel não travar.`, acao: 'renovar', botao: 'Renovar' });
+  }
   const semValor = S.reservas.filter(r => ehReserva(r) && r.uid && !r.total && r.saida >= t).length;
   if (semValor) out.push({ nivel: 'aviso', titulo: `${plural(semValor, 'reserva importada', 'reservas importadas')} sem valor`, sub: 'Abra cada uma e complete nome, valor e pagamento.', acao: 'ir', aba: 'reservas', botao: 'Ver' });
   const atrasadas = S.tarefas.filter(x => !x.feita && x.data && x.data < t).length;
@@ -1033,7 +1037,7 @@ function itemTarefa(x, comData = true) {
 /* ---------- boas-vindas ---------- */
 const MARCA_SVG = '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>';
 function viewBoasVindas() {
-  const preco = PIX.valor ? `${PIX.valor}, em um Pix só` : 'Pagamento único, por Pix';
+  const preco = `R$ ${PIX.preco} por imóvel para liberar e R$ ${PIX.planos[0].valor} por mês, por Pix`;
   if (areaV()) return CV.intro(preco, MARCA_SVG);
   return `<section class="bv intro">
     <div class="intro-topo">
@@ -1077,7 +1081,7 @@ function viewBoasVindas() {
       <ol class="intro-passos">
         <li><span><b>Veja o exemplo.</b> Duas casas inventadas, com meses de reservas, para você mexer à vontade.</span></li>
         <li><span><b>Comece com o seu imóvel.</b> Cadastre a casa e traga as reservas do Airbnb e do Booking.</span></li>
-        <li><span><b>Libere o painel.</b> ${esc(preco)}, e ele é seu.</span></li>
+        <li><span><b>Libere o painel.</b> ${esc(preco)}.</span></li>
       </ol>
       <div class="bv-botoes">
         <button class="btn largo" type="submit" form="bv-form" name="modo" value="exemplo">Ver o exemplo</button>
@@ -1363,7 +1367,7 @@ function viewAjustes() {
     + `<div class="duas">${bloco('Checklists', chk)}${bloco('Taxas das plataformas', taxas, linkAcao('Mudar', 'taxas'))}</div>`
     + blocoNuvem()
     + blocoCalendarios()
-    + (!S.exemplo && liberado() ? bloco('Sua liberação', `<p class="calmo">${Number.isFinite(LIC.n) ? `Liberado para <b>${plurImoveis(LIC.n)}</b>. Você usa ${S.imoveis.length}.` : 'Liberado, sem limite de imóveis.'}</p>${Number.isFinite(LIC.n) ? `<div class="botoes"><button class="btn btn-sec" type="button" data-a="mais-imoveis">${ic('mais')}Liberar mais imóveis</button></div>` : ''}`) : '')
+    + (!S.exemplo && liberado() ? bloco('Sua liberação', `<p class="calmo">${Number.isFinite(LIC.n) ? `Liberado para <b>${plurImoveis(LIC.n)}</b>. Você usa ${S.imoveis.length}.` : 'Liberado, sem limite de imóveis.'}${LIC.ate ? ` Mensalidade paga até <b>${dataLonga(LIC.ate)}</b>.` : ''}</p>${Number.isFinite(LIC.n) || LIC.ate ? `<div class="botoes">${LIC.ate ? `<button class="btn btn-sec" type="button" data-a="renovar">${ic('atualizar')}Renovar a mensalidade</button>` : ''}${Number.isFinite(LIC.n) ? `<button class="btn btn-sec" type="button" data-a="mais-imoveis">${ic('mais')}Liberar mais imóveis</button>` : ''}</div>` : ''}<p class="dica"><a class="link" href="termos.html" target="_blank" rel="noopener">Termos e condições</a></p>`) : '')
     + bloco('Você', `<ul class="lista"><li><button class="item" type="button" data-a="perfil"><span class="item-ic">${ic('usuario')}</span><span class="item-txt"><span class="item-t">${esc(S.perfil.nome || 'Sem nome')}</span><span class="item-s">${S.perfil.pix ? `Pix: ${esc(S.perfil.pix)}` : 'Sem chave Pix'} · tema ${temas[S.perfil.tema] || temas.sistema}</span></span>${ic('dir', 'seta')}</button></li></ul>`)
     + bloco('Seus dados', `<p class="calmo">${nuvem ? 'Fica guardado neste aparelho e, cifrado, na nuvem. Um backup de vez em quando não faz mal: é um arquivo que fica com você.' : 'Tudo fica guardado neste aparelho. Baixe um backup de vez em quando: se trocar de celular ou limpar o navegador, é ele que traz tudo de volta.'}</p>
       <div class="botoes"><button class="btn btn-sec" type="button" data-a="backup">${ic('baixar')}Baixar backup</button><label class="btn btn-sec">${ic('subir')}Restaurar backup<input type="file" id="arq-backup" accept=".json,application/json" hidden></label></div>
@@ -1386,24 +1390,31 @@ function aplicarTema(t = S.perfil.tema) {
    O número e o código andam com os dados (backup e nuvem) e ficam lembrados no
    aparelho, para o painel continuar liberado se a pessoa recomeçar do zero. */
 const PIX = {
-  // R$ 150 por imóvel. Um Pix para cada quantidade, de 1 a 10 imóveis (gerados com o QR, pix-1.svg a pix-10.svg: mude juntos)
+  // Para liberar: R$ 150 por imóvel, uma vez. Para manter: a mensalidade do painel, em três planos.
+  // O primeiro Pix junta os dois. Cada valor tem o seu QR em qr/pix-<valor>.svg (gerados juntos: mude juntos).
   preco: 150,
-  copia: {
-    1: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406150.005802BR5912CHAVE PAINEL6006BRASIL62070503***63040ACC',
-    2: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406300.005802BR5912CHAVE PAINEL6006BRASIL62070503***63048374',
-    3: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406450.005802BR5912CHAVE PAINEL6006BRASIL62070503***63049A82',
-    4: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406600.005802BR5912CHAVE PAINEL6006BRASIL62070503***6304133A',
-    5: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406750.005802BR5912CHAVE PAINEL6006BRASIL62070503***63041AA7',
-    6: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406900.005802BR5912CHAVE PAINEL6006BRASIL62070503***6304B3C9',
-    7: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b365552040000530398654071050.005802BR5912CHAVE PAINEL6006BRASIL62070503***6304E773',
-    8: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b365552040000530398654071200.005802BR5912CHAVE PAINEL6006BRASIL62070503***63046ECB',
-    9: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b365552040000530398654071350.005802BR5912CHAVE PAINEL6006BRASIL62070503***63046756',
-    10: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b365552040000530398654071500.005802BR5912CHAVE PAINEL6006BRASIL62070503***6304F15C',
-  },
-  chave: '29a5abb1-b397-43e5-9062-0d785f6b3655',
-  valor: 'R$ 150 por imóvel',
+  planos: [
+    { id: 'm', meses: 1, valor: 50, nome: 'Mensal', fala: 'plano mensal', vale: '1 mês', det: 'R$ 50 por mês' },
+    { id: 't', meses: 3, valor: 135, nome: '3 meses', fala: 'plano de 3 meses', vale: '3 meses', det: 'R$ 45 por mês' },
+    { id: 'a', meses: 12, valor: 500, nome: '1 ano', fala: 'plano de 1 ano', vale: '1 ano', det: '2 meses de graça' },
+  ],
+  chave: '29a5abb1-b397-43e5-9062-0d785f6b3655', nome: 'CHAVE PAINEL', cidade: 'BRASIL',
   whats: '553121810827',
 };
+/* Pix copia e cola (BR Code estático do Banco Central) para qualquer valor: campos "id + tamanho + conteúdo" e CRC16 no fim */
+const campoPix = (id, v) => id + String(v.length).padStart(2, '0') + v;
+function crcPix(txt) {
+  let crc = 0xFFFF;
+  for (const b of new TextEncoder().encode(txt)) { crc ^= b << 8; for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF; }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+function pixCopiaECola(valor) {
+  const p = campoPix('00', '01') + campoPix('26', campoPix('00', 'br.gov.bcb.pix') + campoPix('01', PIX.chave)) + campoPix('52', '0000') + campoPix('53', '986')
+    + campoPix('54', Number(valor).toFixed(2)) + campoPix('58', 'BR') + campoPix('59', PIX.nome) + campoPix('60', PIX.cidade) + campoPix('62', campoPix('05', '***')) + '6304';
+  return p + crcPix(p);
+}
+// valores que têm QR pronto: imóveis a mais (1 a 10), cada plano, e imóveis (1 a 10) + cada plano
+const QR_PIX = new Set([...Array(10)].flatMap((_, i) => [PIX.preco * (i + 1), ...PIX.planos.map(pl => PIX.preco * (i + 1) + pl.valor)]).concat(PIX.planos.map(pl => pl.valor)));
 // chaves públicas aceitas. A secreta de cada uma fica só no aparelho de quem libera
 // (gerador.html). Para trocar de aparelho sem chave, junte a nova e mantenha as antigas.
 const LIC_PUBS = [
@@ -1411,7 +1422,8 @@ const LIC_PUBS = [
   'BC0YYTtUgLLI4W2oo3Ry2Xu/4lKFDleNCLjKUbPMCcpdBu21qkBcPQrdtbl21PYg6o1H4ZXKu628+rSlUKIMx1w=', // segundo gerador do João, no iPhone (09/12/2026)
 ];
 const K_LIC = 'painel:licenca';
-const LIC = { k: null, ok: false, n: 0 }; // n: quantos imóveis a liberação cobre (Infinity: sem limite, das liberações antigas)
+const LIC = { k: null, ok: false, n: 0, ate: '' }; // n: imóveis cobertos (Infinity nas liberações antigas); ate: último dia pago ('' = sem mensalidade, de quem liberou antes dela)
+const DIA0 = '2026-01-01'; // o código guarda a validade em dias contados daqui
 function b32(bytes) {
   let bits = 0, v = 0, out = '';
   for (const b of bytes) { v = (v << 8) | b; bits += 8; while (bits >= 5) { bits -= 5; out += B32[(v >> bits) & 31]; } v &= (1 << bits) - 1; }
@@ -1434,22 +1446,27 @@ const liberado = () => LIC.k === chaveLic() && LIC.ok;
 const limiteImoveis = () => (S.exemplo ? Infinity : liberado() ? LIC.n : 0);
 const podeNovoImovel = () => S.imoveis.length < limiteImoveis();
 const excedeu = () => pronto && !S.boasVindas && !S.exemplo && liberado() && S.imoveis.length > LIC.n;
-const travado = () => pronto && !S.boasVindas && !S.exemplo && (!liberado() || excedeu());
+const vencida = () => pronto && !S.boasVindas && !S.exemplo && liberado() && !!LIC.ate && hoje() > LIC.ate;
+const travado = () => pronto && !S.boasVindas && !S.exemplo && (!liberado() || vencida() || excedeu());
+const dataBR = d => (d ? d.split('-').reverse().join('/') : '');
+const dataLonga = d => { const x = parse(d); return `${x.getDate()} de ${MESES[x.getMonth()]} de ${x.getFullYear()}`; };
 const plurImoveis = n => `${n} ${n === 1 ? 'imóvel' : 'imóveis'}`;
 let pubsLic = null;
-/* O código é a assinatura do número do painel e de quantos imóveis foram pagos. Devolve esse limite
-   (0 se não vale). Código novo: 1 byte com a quantidade + 64 de assinatura. Código antigo: só a assinatura, sem limite. */
+/* O código é a assinatura do número do painel com o que foi pago. Devolve { n, ate } ou null se não vale.
+   São três formatos, pelo tamanho: 64 bytes (o primeiro: sem limite e sem validade), 65 (quantidade de imóveis, sem validade)
+   e 67 (quantidade + validade da mensalidade, em dias desde DIA0). Os dois antigos continuam valendo como foram vendidos. */
 async function codigoVale(pid, codigo) {
   const bytes = deB32(codigo || '');
-  if (!pid || !bytes || (bytes.length !== 64 && bytes.length !== 65)) return 0;
-  const novo = bytes.length === 65, n = novo ? bytes[0] : Infinity, sig = novo ? bytes.slice(1) : bytes;
-  if (novo && !(n >= 1)) return 0;
+  if (!pid || !bytes || ![64, 65, 67].includes(bytes.length)) return null;
+  const v = bytes.length === 64 ? 1 : bytes.length === 65 ? 2 : 3;
+  const n = v === 1 ? Infinity : bytes[0], dias = v === 3 ? (bytes[1] << 8) | bytes[2] : 0, sig = bytes.slice(bytes.length - 64);
+  if (v > 1 && !(n >= 1)) return null;
   try {
     pubsLic ||= Promise.all(LIC_PUBS.map(b => crypto.subtle.importKey('raw', Uint8Array.from(atob(b), c => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])));
-    const msg = new TextEncoder().encode(novo ? `chave|2|${pid}|${n}` : `chave|1|${pid}|sempre`);
-    for (const k of await pubsLic) if (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sig, msg)) return n;
-    return 0;
-  } catch (e) { pubsLic = null; return 0; }
+    const msg = new TextEncoder().encode(v === 1 ? `chave|1|${pid}|sempre` : v === 2 ? `chave|2|${pid}|${n}` : `chave|3|${pid}|${n}|${dias}`);
+    for (const k of await pubsLic) if (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sig, msg)) return { n, ate: v === 3 ? addDias(DIA0, dias) : '' };
+    return null;
+  } catch (e) { pubsLic = null; return null; }
 }
 function licAparelho() {
   try { const o = JSON.parse(localStorage.getItem(K_LIC)); return o && typeof o.pid === 'string' && o.pid ? o : null; } catch (e) { return null; }
@@ -1466,12 +1483,12 @@ async function conferirLicenca() {
   if (!S.boasVindas && !S.exemplo && !S.pid) { Object.assign(S, idNovoPainel()); salvar(); }
   const k = chaveLic();
   if (LIC.k === k) return LIC.ok;
-  const n = await codigoVale(S.pid, S.licenca);
+  const l = await codigoVale(S.pid, S.licenca);
   if (k === chaveLic()) {
-    LIC.k = k; LIC.ok = n > 0; LIC.n = n;
-    if (n > 0) lsGravar(K_LIC, JSON.stringify({ pid: S.pid, codigo: S.licenca }));
+    LIC.k = k; LIC.ok = !!l; LIC.n = l ? l.n : 0; LIC.ate = l ? l.ate : '';
+    if (l) lsGravar(K_LIC, JSON.stringify({ pid: S.pid, codigo: S.licenca }));
   }
-  return n > 0;
+  return !!l;
 }
 function extrairCodigo(txt) {
   const t = String(txt || '');
@@ -1490,10 +1507,17 @@ async function liberarCom(txt, doLink = false) {
   };
   if (!cod) return erro('Não achei o código. Copie a mensagem inteira que você recebeu e cole aqui.');
   const ok = msg => { LIC.k = null; salvar(); if (dlg.open) fechar(); conferirLicenca().then(() => { render(); toast(msg); }); return true; };
-  const nCod = proprio ? await codigoVale(S.pid, cod) : 0;
-  if (proprio && nCod) {
-    if (liberado() && nCod <= LIC.n) { toast(`Este painel já está liberado para ${Number.isFinite(LIC.n) ? plurImoveis(LIC.n) : 'quantos imóveis quiser'}.`); return true; }
-    S.licenca = cod; return ok(Number.isFinite(nCod) ? `Painel liberado para ${plurImoveis(nCod)}. Bom trabalho!` : 'Painel liberado. Bom trabalho!');
+  const novo = proprio ? await codigoVale(S.pid, cod) : null;
+  if (proprio && novo) {
+    if (liberado()) { // já tem liberação: o código novo só entra se trouxer mais imóveis ou mais tempo, sem tirar nada
+      const fimA = LIC.ate || '9999', fimN = novo.ate || '9999';
+      if (novo.n <= LIC.n && fimN <= fimA && !vencida()) { toast(`Este painel já está liberado para ${Number.isFinite(LIC.n) ? plurImoveis(LIC.n) : 'quantos imóveis quiser'}${LIC.ate ? `, até ${dataBR(LIC.ate)}` : ''}.`); return true; }
+      if (!LIC.ate && novo.ate) return erro('Este painel foi liberado sem mensalidade, e esse código tem validade. Peça outro código pelo WhatsApp.');
+      if (novo.n < LIC.n || fimN < fimA) return erro('Esse código é mais antigo do que a liberação que já está neste painel. Peça um código novo pelo WhatsApp.');
+      if (fimN === fimA && novo.n === LIC.n) return erro(`Esse código é o da mensalidade que venceu em ${dataBR(LIC.ate)}. Depois de renovar, você recebe um código novo pelo WhatsApp.`);
+    }
+    if (novo.ate && hoje() > novo.ate) { S.licenca = cod; return ok(`Código aceito, mas a mensalidade dele venceu em ${dataBR(novo.ate)}. Renove para voltar a usar.`); }
+    S.licenca = cod; return ok(`Painel liberado${Number.isFinite(novo.n) ? ` para ${plurImoveis(novo.n)}` : ''}${novo.ate ? `, até ${dataBR(novo.ate)}` : ''}. Bom trabalho!`);
   }
   const a = licAparelho();
   if (a && a.pid !== S.pid && await codigoVale(a.pid, cod)) {
@@ -1512,47 +1536,69 @@ function lerLiberacao() {
   liberarCom(m[1], true);
   return true;
 }
-/* O cartão do Pix (escuro e dourado, o mesmo desenho do cartão de preço da página de vendas).
-   base = quantos imóveis o painel já tem liberados (0 se ainda não pagou nada).
-   O mínimo é o que o painel já tem além da base: quem tem 3 imóveis não libera só 1 e fica travado de novo. */
-const minimoPagar = base => Math.max(1, S.imoveis.length - base);
-function contaPagar(base) {
-  const minimo = minimoPagar(base), muitos = minimo > 10; // os Pix prontos vão até 10: acima disso, paga o total pela chave
-  const q = muitos ? minimo : Math.min(10, Math.max(minimo, ui.qtd || 1));
-  return { base, minimo, muitos, q, total: base + q, valor: PIX.preco * q };
+/* O cartão do Pix (escuro e dourado, o mesmo desenho do cartão de preço da página de vendas). Três modos:
+   'novo'    ainda não pagou: R$ 150 por imóvel + o primeiro período da mensalidade, no mesmo Pix;
+   'mais'    já pagou e quer mais imóveis: só a diferença (R$ 150 por imóvel a mais);
+   'renovar' a mensalidade venceu ou está para vencer: só o plano.
+   No 'novo' o mínimo é o que o painel já tem: quem tem 3 imóveis não libera só 1 e fica travado de novo. */
+function contaPagar(modo) {
+  const base = modo === 'mais' ? LIC.n : 0, minimo = Math.max(1, S.imoveis.length - base);
+  const muitos = modo !== 'renovar' && minimo > 10; // os QR prontos vão até 10 imóveis: acima disso, fica o copia e cola e a chave
+  const q = modo === 'renovar' ? 0 : muitos ? minimo : Math.min(10, Math.max(minimo, ui.qtd || 1));
+  const plano = modo === 'mais' ? null : PIX.planos.find(x => x.id === ui.plano) || PIX.planos[0];
+  const imoveis = PIX.preco * q;
+  return { modo, base, minimo, muitos, q, total: base + q, plano, imoveis, valor: imoveis + (plano ? plano.valor : 0) };
 }
 const whatsPix = txt => `https://wa.me/${PIX.whats}?text=${encodeURIComponent(txt)}`;
-const msgComprovante = c => (c.base ? `Olá! Fiz o Pix do Chave: ${din0(c.valor)} para passar de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`
-  : `Olá! Fiz o Pix do Chave: ${din0(c.valor)} por ${plurImoveis(c.q)}. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`);
-/* a caixa da conta: − quantidade + e o total em destaque */
+function msgComprovante(c) {
+  const fim = `O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`;
+  if (c.modo === 'renovar') return `Olá! Fiz o Pix do Chave: ${din0(c.valor)} para renovar por ${c.plano.vale}. Meu painel está liberado para ${plurImoveis(LIC.n)}, com a mensalidade paga até ${dataBR(LIC.ate)}. ${fim}`;
+  if (c.modo === 'mais') return `Olá! Fiz o Pix do Chave: ${din0(c.valor)} para passar de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}.${LIC.ate ? ` A mensalidade está paga até ${dataBR(LIC.ate)}.` : ''} ${fim}`;
+  return `Olá! Fiz o Pix do Chave: ${din0(c.valor)} (${din0(c.imoveis)} por ${plurImoveis(c.q)} + ${din0(c.plano.valor)} do ${c.plano.fala}). ${fim}`;
+}
+const valorPg = (rot, v, cls = 'trava-valor') => `<p class="${cls}"><span>${rot}</span><b${v >= 1000 ? ' class="longo"' : ''}>${din0(v)}</b></p>`;
+/* a caixa dos imóveis: − quantidade + e quanto dá */
 function pgConta(c) {
   const mexe = c.muitos ? `<p class="pg-fixo">${c.q}</p>` : `<span class="mexe" role="group" aria-labelledby="pg-r">
-        <button type="button" data-a="lic-qtd" data-dir="-" data-q="${c.q - 1}" aria-label="Um imóvel a menos" ${c.q <= c.minimo ? 'disabled' : ''}>−</button>
+        <button type="button" data-a="lic-qtd" data-foco="-" data-q="${c.q - 1}" aria-label="Um imóvel a menos" ${c.q <= c.minimo ? 'disabled' : ''}>−</button>
         <output aria-live="polite">${c.q}</output>
-        <button type="button" data-a="lic-qtd" data-dir="+" data-q="${c.q + 1}" aria-label="Um imóvel a mais" ${c.q >= 10 ? 'disabled' : ''}>+</button>
+        <button type="button" data-a="lic-qtd" data-foco="+" data-q="${c.q + 1}" aria-label="Um imóvel a mais" ${c.q >= 10 ? 'disabled' : ''}>+</button>
       </span>`;
-  const nota = c.base ? `Passa de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}.`
-    : c.muitos ? 'Acima de 10 imóveis, o Pix vai pela chave aleatória, no valor total.'
+  const nota = c.modo === 'mais' ? `Passa de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}.`
+    : c.muitos ? 'Acima de 10 imóveis não tem QR pronto: use o copia e cola ou a chave, no valor total.'
     : c.q >= 10 ? `Tem mais de 10 imóveis? <a class="link" href="${whatsPix('Olá! Tenho mais de 10 imóveis e quero o Chave. O número do meu painel é ' + fmtPid(S.pid) + '.')}" target="_blank" rel="noopener">Chame no WhatsApp</a>.` : '';
   return `<div class="pg-conta">
-      <p class="pg-conta-r" id="pg-r">${c.muitos ? 'Imóveis neste painel' : c.base ? 'Quantos imóveis a mais?' : 'Quantos imóveis você tem?'}</p>
-      <div class="pg-conta-l">${mexe}<p class="trava-valor"><span>${c.base ? `${plurImoveis(c.q)} a mais` : plurImoveis(c.q)}</span><b${c.valor >= 1000 ? ' class="longo"' : ''}>${din0(c.valor)}</b></p></div>
+      <p class="pg-conta-r" id="pg-r">${c.muitos ? 'Imóveis neste painel' : c.modo === 'mais' ? 'Quantos imóveis a mais?' : 'Quantos imóveis você tem?'}</p>
+      <div class="pg-conta-l">${mexe}${c.modo === 'mais' ? valorPg(`${plurImoveis(c.q)} a mais`, c.valor) : valorPg(plurImoveis(c.q), c.imoveis, 'pg-parcial')}</div>
       ${nota ? `<p class="pg-nota">${nota}</p>` : ''}
     </div>`;
 }
-/* o Pix do valor certo: QR, copia e cola e a chave */
+/* os planos da mensalidade: quanto mais tempo, mais barato */
+function pgPlanos(c) {
+  return `<div class="pg-conta">
+      <p class="pg-conta-r" id="pg-p">Mensalidade do painel</p>
+      <div class="pg-planos" role="radiogroup" aria-labelledby="pg-p">${PIX.planos.map(x => `<button type="button" class="pg-plano" role="radio" aria-checked="${x.id === c.plano.id}" data-a="lic-plano" data-foco="${x.id}" data-plano="${x.id}">
+        <span class="pg-plano-n">${x.nome}<small>${x.det}</small></span><b>${din0(x.valor)}</b></button>`).join('')}</div>
+    </div>`;
+}
+/* o total do Pix, com a conta aberta */
+function pgTotal(c) {
+  const nota = c.modo === 'renovar' ? `Renova por ${c.plano.vale}${LIC.ate && hoje() <= LIC.ate ? `, a partir de ${dataBR(addDias(LIC.ate, 1))}` : ''}.`
+    : `${din0(c.imoveis)} para liberar ${plurImoveis(c.q)}, uma vez só, mais ${din0(c.plano.valor)} do ${c.plano.fala}. Depois é só renovar a mensalidade.`;
+  return `<div class="pg-total">${valorPg('Total deste Pix', c.valor)}<p class="pg-nota">${nota}</p></div>`;
+}
+/* o Pix do valor certo: QR (quando tem pronto), copia e cola e a chave */
 function pgPix(c) {
   const chave = `<span>${esc(PIX.chave)}</span><br><button class="btn-mini" type="button" data-a="lic-chave">${ic('copiar')}Copiar a chave</button>`;
-  return `<div class="pg-pix">${c.muitos ? `<p class="trava-chave">Faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p>`
-    : `<img class="trava-qr" src="pix-${c.q}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(c.valor)}">
-      <button class="btn btn-ouro largo" type="button" data-a="lic-pix" data-pix="${c.q}">${ic('copiar')}Copiar o Pix copia e cola</button>
-      <p class="trava-chave">Ou faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p>`}</div>`;
+  return `<div class="pg-pix">${QR_PIX.has(c.valor) ? `<img class="trava-qr" src="qr/pix-${c.valor}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(c.valor)}">` : ''}
+      <button class="btn btn-ouro largo" type="button" data-a="lic-pix" data-valor="${c.valor}">${ic('copiar')}Copiar o Pix copia e cola</button>
+      <p class="trava-chave">Ou faça o Pix de ${din0(c.valor)} com a chave aleatória<br>${chave}</p></div>`;
 }
-function corpoPagar(base, emFolha = false) {
-  const c = contaPagar(base);
-  return `<div class="pg-corpo" data-base="${base}">
-    ${pgConta(c)}
-    ${pgPix(c)}
+const pgMeio = c => `${c.modo === 'renovar' ? '' : pgConta(c)}${c.modo === 'mais' ? '' : pgPlanos(c) + pgTotal(c)}${pgPix(c)}`;
+function corpoPagar(modo, emFolha = false) {
+  const c = contaPagar(modo);
+  return `<div class="pg-corpo" data-modo="${modo}">
+    <div class="pg-meio">${pgMeio(c)}</div>
     <div class="trava-num"><span>Número do seu painel</span><b>${fmtPid(S.pid)}</b></div>
     <a class="btn btn-sec largo pg-comprovante" href="${whatsPix(msgComprovante(c))}" target="_blank" rel="noopener">${ic('balao')}Já paguei: mandar o comprovante</a>
     ${emFolha ? '<div class="trava-form">' : '<form class="trava-form" data-form="liberar" novalidate>'}
@@ -1562,44 +1608,58 @@ function corpoPagar(base, emFolha = false) {
     ${emFolha ? '</div>' : '</form>'}
   </div>`;
 }
-/* mudou a quantidade: troca só a conta, o QR e o pedido de comprovante. O que a pessoa já colou no campo do código fica. */
-function repintarPagar(raiz, dir) {
-  const c = contaPagar(Number(raiz.dataset.base) || 0);
-  raiz.querySelector('.pg-conta').outerHTML = pgConta(c);
-  raiz.querySelector('.pg-pix').outerHTML = pgPix(c);
+/* mudou a quantidade ou o plano: troca só a conta e o Pix. O que a pessoa já colou no campo do código fica. */
+function repintarPagar(raiz, foco) {
+  const c = contaPagar(raiz.dataset.modo);
+  raiz.querySelector('.pg-meio').innerHTML = pgMeio(c);
   raiz.querySelector('.pg-comprovante').href = whatsPix(msgComprovante(c));
-  (raiz.querySelector(`.mexe [data-dir="${dir}"]:not(:disabled)`) || raiz.querySelector('.mexe button:not(:disabled)'))?.focus({ preventScroll: true });
+  (raiz.querySelector(`[data-foco="${foco}"]:not(:disabled)`) || raiz.querySelector('.mexe button:not(:disabled)'))?.focus({ preventScroll: true });
   raiz.querySelector('.trava-valor b')?.classList.add('pula');
 }
-const precoPagar = mais => `<p class="pg-preco"><b>R$&nbsp;${PIX.preco}</b> <span>${mais ? 'por imóvel a mais' : 'por imóvel'}</span></p>`;
+const precoPagar = (valor, rot, mais = '') => `<p class="pg-preco"><b>R$&nbsp;${valor}</b> <span>${rot}</span>${mais ? `<i>${mais}</i>` : ''}</p>`;
+const modoTrava = () => (!liberado() ? 'novo' : vencida() ? 'renovar' : 'mais');
 function viewTrava() {
-  const mais = liberado() && excedeu(), base = mais ? LIC.n : 0;
+  const modo = modoTrava(), mensal = PIX.planos[0].valor;
+  const topo = {
+    novo: ['Libere o seu painel', precoPagar(PIX.preco, 'por imóvel', `+ R$&nbsp;${mensal} por mês`), `Os imóveis você paga uma vez. A mensalidade é uma só, pelo painel inteiro, e sai mais barata nos planos de 3 meses e de 1 ano.${S.imoveis.length > 1 ? ` Este painel já tem ${S.imoveis.length} imóveis.` : ''}`],
+    renovar: ['Renove o seu painel', precoPagar(mensal, 'por mês'), `Você não renovou a mensalidade deste mês: ela venceu em ${LIC.ate ? dataLonga(LIC.ate) : ''}. Os seus dados continuam guardados neste aparelho.`],
+    mais: ['Libere mais imóveis', precoPagar(PIX.preco, 'por imóvel a mais'), `A liberação deste painel cobre ${plurImoveis(LIC.n)} e ele tem ${S.imoveis.length}. Você paga só a diferença, em um Pix.`],
+  }[modo];
   return `<div class="trava-caixa pg">
-    <div class="pg-topo"><svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg><h2 class="pg-olho" id="trava-t" tabindex="-1">${mais ? 'Libere mais imóveis' : 'Libere o seu painel'}</h2></div>
-    ${precoPagar(mais)}
-    <p class="pg-sub">${mais ? `A liberação deste painel cobre ${plurImoveis(LIC.n)} e ele tem ${S.imoveis.length}. Você paga só a diferença, em um Pix.` : `Em um Pix só. Assim que o pagamento for confirmado, o painel é todo seu.${S.imoveis.length > 1 ? ` Este painel já tem ${S.imoveis.length} imóveis.` : ''}`}</p>
-    ${mais ? '' : `<ul class="pg-lista"><li>${ic('check')}Calendário, financeiro, tarefas e mensagens: tudo incluído.</li><li>${ic('check')}A liberação chega pelo WhatsApp, depois do comprovante.</li></ul>`}
-    ${corpoPagar(base)}
+    <div class="pg-topo"><svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg><h2 class="pg-olho" id="trava-t" tabindex="-1">${topo[0]}</h2></div>
+    ${topo[1]}
+    <p class="pg-sub">${topo[2]}</p>
+    ${modo === 'novo' ? `<ul class="pg-lista"><li>${ic('check')}Calendário, financeiro, tarefas e mensagens: tudo incluído.</li><li>${ic('check')}A liberação chega pelo WhatsApp, depois do comprovante.</li></ul>` : ''}
+    ${corpoPagar(modo)}
+    <p class="pg-termos">Ao pagar, você concorda com os <a class="link" href="termos.html" target="_blank" rel="noopener">termos e condições</a>.</p>
     <div class="trava-pe">${S.imoveis.length ? `<button class="btn-mini" type="button" data-a="backup">${ic('baixar')}Baixar backup</button>` : ''}<button class="btn-mini" type="button" data-a="carregar-exemplo">Voltar ao exemplo</button><button class="btn-mini" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button></div>
   </div>`;
 }
 /* chamada quando alguém tenta passar do limite: mostra o preço do que falta */
 const abrirMais = () => { ui.qtd = 1; folhaMais(); };
 function folhaMais() {
-  const n = LIC.n;
   folha('Libere mais imóveis', `<div class="pg pg-cartao">
       <p class="pg-olho">Mais imóveis</p>
-      ${precoPagar(true)}
-      <p class="pg-sub">O seu painel está liberado para ${plurImoveis(n)}, e você já usa ${S.imoveis.length}. Você paga só a diferença, em um Pix.</p>
-      ${corpoPagar(n, true)}
+      ${precoPagar(PIX.preco, 'por imóvel a mais')}
+      <p class="pg-sub">O seu painel está liberado para ${plurImoveis(LIC.n)}, e você já usa ${S.imoveis.length}. Você paga só a diferença, em um Pix. A mensalidade não muda.</p>
+      ${corpoPagar('mais', true)}
     </div>`, { attrs: 'data-form="liberar"', refazer: folhaMais, rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Agora não</button></footer>` });
+}
+/* renovar antes de vencer (pelo aviso do Início ou pelos Ajustes): o período novo começa quando o atual termina */
+function folhaRenovar() {
+  folha('Renovar a mensalidade', `<div class="pg pg-cartao">
+      <p class="pg-olho">Mensalidade</p>
+      ${precoPagar(PIX.planos[0].valor, 'por mês')}
+      <p class="pg-sub">A mensalidade deste painel está paga até ${dataLonga(LIC.ate)}. Renovando agora, o período novo começa quando este terminar.</p>
+      ${corpoPagar('renovar', true)}
+    </div>`, { attrs: 'data-form="liberar"', refazer: folhaRenovar, rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Agora não</button></footer>` });
 }
 function mostrarTrava(on) {
   let el = $('#trava');
   for (const x of $$('.app > *')) x.inert = on;
   document.body.classList.toggle('travado', on);
   if (!on) { el?.remove(); return; }
-  const marca = `${S.pid}|${excedeu() ? 'mais' : 'novo'}`;
+  const marca = `${S.pid}|${modoTrava()}|${LIC.ate}`;
   if (el && el.dataset.pid === marca) return; // já está na tela: não apaga o que a pessoa está colando
   const novo = !el;
   if (novo) {
@@ -2519,8 +2579,10 @@ const ACOES = {
   },
 
   backup: () => { baixar(`painel-backup-${hoje()}.json`, JSON.stringify(S, null, 1), 'application/json'); toast('Backup baixado. Guarde o arquivo num lugar seguro.'); },
-  'lic-pix': b => { const c = PIX.copia[Number(b.dataset.pix)]; if (c) copiar(c, 'Pix copiado. Cole no app do seu banco, em Pix copia e cola.'); }, // o botão leva a quantidade que está na tela
-  'lic-qtd': b => { const raiz = b.closest('.pg-corpo'); if (!raiz) return; ui.qtd = Number(b.dataset.q) || 1; repintarPagar(raiz, b.dataset.dir || '+'); },
+  'lic-pix': b => { const v = Number(b.dataset.valor); if (v > 0) copiar(pixCopiaECola(v), 'Pix copiado. Cole no app do seu banco, em Pix copia e cola.'); }, // o botão leva o valor que está na tela
+  'lic-qtd': b => { const raiz = b.closest('.pg-corpo'); if (!raiz) return; ui.qtd = Number(b.dataset.q) || 1; repintarPagar(raiz, b.dataset.foco || '+'); },
+  'lic-plano': b => { const raiz = b.closest('.pg-corpo'); if (!raiz) return; ui.plano = b.dataset.plano; repintarPagar(raiz, b.dataset.foco); },
+  renovar: () => { if (liberado() && LIC.ate) folhaRenovar(); },
   'lic-chave': () => copiar(PIX.chave, 'Chave Pix copiada'),
   'mais-imoveis': abrirMais,
   'lic-copiar': b => copiar(b.dataset.cod, 'Código copiado'),
