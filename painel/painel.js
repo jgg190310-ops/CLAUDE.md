@@ -1033,7 +1033,7 @@ function itemTarefa(x, comData = true) {
 /* ---------- boas-vindas ---------- */
 const MARCA_SVG = '<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>';
 function viewBoasVindas() {
-  const preco = PIX.valor ? `${PIX.valor} por Pix, uma vez só` : 'Pagamento único, por Pix';
+  const preco = PIX.valor ? `${PIX.valor}, em um Pix só` : 'Pagamento único, por Pix';
   if (areaV()) return CV.intro(preco, MARCA_SVG);
   return `<section class="bv intro">
     <div class="intro-topo">
@@ -1363,6 +1363,7 @@ function viewAjustes() {
     + `<div class="duas">${bloco('Checklists', chk)}${bloco('Taxas das plataformas', taxas, linkAcao('Mudar', 'taxas'))}</div>`
     + blocoNuvem()
     + blocoCalendarios()
+    + (!S.exemplo && liberado() ? bloco('Sua liberação', `<p class="calmo">${Number.isFinite(LIC.n) ? `Liberado para <b>${plurImoveis(LIC.n)}</b>. Você usa ${S.imoveis.length}.` : 'Liberado, sem limite de imóveis.'}</p>${Number.isFinite(LIC.n) ? `<div class="botoes"><button class="btn btn-sec" type="button" data-a="mais-imoveis">${ic('mais')}Liberar mais imóveis</button></div>` : ''}`) : '')
     + bloco('Você', `<ul class="lista"><li><button class="item" type="button" data-a="perfil"><span class="item-ic">${ic('usuario')}</span><span class="item-txt"><span class="item-t">${esc(S.perfil.nome || 'Sem nome')}</span><span class="item-s">${S.perfil.pix ? `Pix: ${esc(S.perfil.pix)}` : 'Sem chave Pix'} · tema ${temas[S.perfil.tema] || temas.sistema}</span></span>${ic('dir', 'seta')}</button></li></ul>`)
     + bloco('Seus dados', `<p class="calmo">${nuvem ? 'Fica guardado neste aparelho e, cifrado, na nuvem. Um backup de vez em quando não faz mal: é um arquivo que fica com você.' : 'Tudo fica guardado neste aparelho. Baixe um backup de vez em quando: se trocar de celular ou limpar o navegador, é ele que traz tudo de volta.'}</p>
       <div class="botoes"><button class="btn btn-sec" type="button" data-a="backup">${ic('baixar')}Baixar backup</button><label class="btn btn-sec">${ic('subir')}Restaurar backup<input type="file" id="arq-backup" accept=".json,application/json" hidden></label></div>
@@ -1385,9 +1386,22 @@ function aplicarTema(t = S.perfil.tema) {
    O número e o código andam com os dados (backup e nuvem) e ficam lembrados no
    aparelho, para o painel continuar liberado se a pessoa recomeçar do zero. */
 const PIX = {
-  copiaECola: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406300.005802BR5912CHAVE PAINEL6006BRASIL62070503***63048374', // gerado com o QR (pix.svg): mude os dois juntos
+  // R$ 150 por imóvel. Um Pix para cada quantidade, de 1 a 10 imóveis (gerados com o QR, pix-1.svg a pix-10.svg: mude juntos)
+  preco: 150,
+  copia: {
+    1: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406150.005802BR5912CHAVE PAINEL6006BRASIL62070503***63040ACC',
+    2: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406300.005802BR5912CHAVE PAINEL6006BRASIL62070503***63048374',
+    3: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406450.005802BR5912CHAVE PAINEL6006BRASIL62070503***63049A82',
+    4: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406600.005802BR5912CHAVE PAINEL6006BRASIL62070503***6304133A',
+    5: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406750.005802BR5912CHAVE PAINEL6006BRASIL62070503***63041AA7',
+    6: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b36555204000053039865406900.005802BR5912CHAVE PAINEL6006BRASIL62070503***6304B3C9',
+    7: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b365552040000530398654071050.005802BR5912CHAVE PAINEL6006BRASIL62070503***6304E773',
+    8: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b365552040000530398654071200.005802BR5912CHAVE PAINEL6006BRASIL62070503***63046ECB',
+    9: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b365552040000530398654071350.005802BR5912CHAVE PAINEL6006BRASIL62070503***63046756',
+    10: '00020126580014br.gov.bcb.pix013629a5abb1-b397-43e5-9062-0d785f6b365552040000530398654071500.005802BR5912CHAVE PAINEL6006BRASIL62070503***6304F15C',
+  },
   chave: '29a5abb1-b397-43e5-9062-0d785f6b3655',
-  valor: 'R$ 300', // o mesmo valor vai dentro do QR e do copia e cola
+  valor: 'R$ 150 por imóvel',
   whats: '553121810827',
 };
 // chaves públicas aceitas. A secreta de cada uma fica só no aparelho de quem libera
@@ -1397,7 +1411,7 @@ const LIC_PUBS = [
   'BC0YYTtUgLLI4W2oo3Ry2Xu/4lKFDleNCLjKUbPMCcpdBu21qkBcPQrdtbl21PYg6o1H4ZXKu628+rSlUKIMx1w=', // segundo gerador do João, no iPhone (09/12/2026)
 ];
 const K_LIC = 'painel:licenca';
-const LIC = { k: null, ok: false };
+const LIC = { k: null, ok: false, n: 0 }; // n: quantos imóveis a liberação cobre (Infinity: sem limite, das liberações antigas)
 function b32(bytes) {
   let bits = 0, v = 0, out = '';
   for (const b of bytes) { v = (v << 8) | b; bits += 8; while (bits >= 5) { bits -= 5; out += B32[(v >> bits) & 31]; } v &= (1 << bits) - 1; }
@@ -1417,17 +1431,25 @@ const novoPid = () => b32(crypto.getRandomValues(new Uint8Array(5)));
 const fmtPid = p => (p ? `${p.slice(0, 4)}-${p.slice(4)}` : '');
 const chaveLic = () => `${S.pid || ''}|${S.licenca || ''}`;
 const liberado = () => LIC.k === chaveLic() && LIC.ok;
-const travado = () => pronto && !S.boasVindas && !S.exemplo && !liberado();
+const limiteImoveis = () => (S.exemplo ? Infinity : liberado() ? LIC.n : 0);
+const podeNovoImovel = () => S.imoveis.length < limiteImoveis();
+const excedeu = () => pronto && !S.boasVindas && !S.exemplo && liberado() && S.imoveis.length > LIC.n;
+const travado = () => pronto && !S.boasVindas && !S.exemplo && (!liberado() || excedeu());
+const plurImoveis = n => `${n} ${n === 1 ? 'imóvel' : 'imóveis'}`;
 let pubsLic = null;
+/* O código é a assinatura do número do painel e de quantos imóveis foram pagos. Devolve esse limite
+   (0 se não vale). Código novo: 1 byte com a quantidade + 64 de assinatura. Código antigo: só a assinatura, sem limite. */
 async function codigoVale(pid, codigo) {
-  const sig = deB32(codigo || '');
-  if (!pid || !sig || sig.length !== 64) return false;
+  const bytes = deB32(codigo || '');
+  if (!pid || !bytes || (bytes.length !== 64 && bytes.length !== 65)) return 0;
+  const novo = bytes.length === 65, n = novo ? bytes[0] : Infinity, sig = novo ? bytes.slice(1) : bytes;
+  if (novo && !(n >= 1)) return 0;
   try {
     pubsLic ||= Promise.all(LIC_PUBS.map(b => crypto.subtle.importKey('raw', Uint8Array.from(atob(b), c => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])));
-    const msg = new TextEncoder().encode(`chave|1|${pid}|sempre`);
-    for (const k of await pubsLic) if (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sig, msg)) return true;
-    return false;
-  } catch (e) { pubsLic = null; return false; }
+    const msg = new TextEncoder().encode(novo ? `chave|2|${pid}|${n}` : `chave|1|${pid}|sempre`);
+    for (const k of await pubsLic) if (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sig, msg)) return n;
+    return 0;
+  } catch (e) { pubsLic = null; return 0; }
 }
 function licAparelho() {
   try { const o = JSON.parse(localStorage.getItem(K_LIC)); return o && typeof o.pid === 'string' && o.pid ? o : null; } catch (e) { return null; }
@@ -1444,12 +1466,12 @@ async function conferirLicenca() {
   if (!S.boasVindas && !S.exemplo && !S.pid) { Object.assign(S, idNovoPainel()); salvar(); }
   const k = chaveLic();
   if (LIC.k === k) return LIC.ok;
-  const ok = await codigoVale(S.pid, S.licenca);
+  const n = await codigoVale(S.pid, S.licenca);
   if (k === chaveLic()) {
-    LIC.k = k; LIC.ok = ok;
-    if (ok) lsGravar(K_LIC, JSON.stringify({ pid: S.pid, codigo: S.licenca }));
+    LIC.k = k; LIC.ok = n > 0; LIC.n = n;
+    if (n > 0) lsGravar(K_LIC, JSON.stringify({ pid: S.pid, codigo: S.licenca }));
   }
-  return ok;
+  return n > 0;
 }
 function extrairCodigo(txt) {
   const t = String(txt || '');
@@ -1460,16 +1482,19 @@ async function liberarCom(txt, doLink = false) {
   const cod = extrairCodigo(txt), proprio = !S.boasVindas && !S.exemplo;
   const erro = msg => {
     const p = $('#trava-erro');
-    if (p && travado()) { p.textContent = msg; p.hidden = false; const ta = $('#trava [name="codigo"]'); if (doLink && ta && cod) ta.value = cod; return false; }
+    if (p && (travado() || dlg.open)) { p.textContent = msg; p.hidden = false; const ta = $('#trava [name="codigo"]'); if (doLink && ta && cod) ta.value = cod; return false; }
     folha('Código de liberação', `<p class="calmo">${esc(msg)}</p>${cod ? `<p class="codigo-grande">${esc(cod)}</p>` : ''}`, {
       rodape: `<footer class="folha-pe">${cod ? `<button class="btn largo" type="button" data-a="lic-copiar" data-cod="${esc(cod)}">${ic('copiar')}Copiar o código</button>` : `<button class="btn largo" type="button" data-a="fechar">Entendi</button>`}</footer>`,
     });
     return false;
   };
   if (!cod) return erro('Não achei o código. Copie a mensagem inteira que você recebeu e cole aqui.');
-  if (proprio && liberado()) { toast('Este painel já está liberado.'); return true; }
-  const ok = msg => { LIC.k = null; salvar(); conferirLicenca().then(() => { render(); toast(msg); }); return true; };
-  if (proprio && await codigoVale(S.pid, cod)) { S.licenca = cod; return ok('Painel liberado. Bom trabalho!'); }
+  const ok = msg => { LIC.k = null; salvar(); if (dlg.open) fechar(); conferirLicenca().then(() => { render(); toast(msg); }); return true; };
+  const nCod = proprio ? await codigoVale(S.pid, cod) : 0;
+  if (proprio && nCod) {
+    if (liberado() && nCod <= LIC.n) { toast(`Este painel já está liberado para ${Number.isFinite(LIC.n) ? plurImoveis(LIC.n) : 'quantos imóveis quiser'}.`); return true; }
+    S.licenca = cod; return ok(Number.isFinite(nCod) ? `Painel liberado para ${plurImoveis(nCod)}. Bom trabalho!` : 'Painel liberado. Bom trabalho!');
+  }
   const a = licAparelho();
   if (a && a.pid !== S.pid && await codigoVale(a.pid, cod)) {
     lsGravar(K_LIC, JSON.stringify({ pid: a.pid, codigo: cod }));
@@ -1487,31 +1512,57 @@ function lerLiberacao() {
   liberarCom(m[1], true);
   return true;
 }
-function viewTrava() {
-  const msg = `Olá! Fiz o Pix do Chave. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`;
-  return `<div class="trava-caixa">
-    <svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>
-    <h2 id="trava-t" tabindex="-1">Libere o seu painel</h2>
-    <p class="calmo">${PIX.valor ? `Pagamento único de <b>${esc(PIX.valor)}</b>, por Pix.` : 'Pagamento único, por Pix.'} Assim que o pagamento for confirmado, o painel é todo seu.</p>
-    <img class="trava-qr" src="pix.svg" width="220" height="220" alt="QR Code do Pix">
-    <button class="btn largo" type="button" data-a="lic-pix">${ic('copiar')}Copiar o Pix copia e cola</button>
-    <p class="trava-chave">Ou pague com a chave aleatória<br><span>${esc(PIX.chave)}</span><br><button class="btn-mini" type="button" data-a="lic-chave">${ic('copiar')}Copiar a chave</button></p>
+/* o que se paga: quantos imóveis, o QR do valor certo e o pedido de liberação.
+   base = quantos imóveis o painel já tem liberados (0 se ainda não pagou nada).
+   O mínimo é o que o painel já tem além da base: quem tem 3 imóveis não libera só 1 e fica travado de novo. */
+const minimoPagar = base => Math.max(1, S.imoveis.length - base);
+function corpoPagar(base, emFolha = false) {
+  const minimo = minimoPagar(base), muitos = minimo > 10; // os Pix prontos vão até 10: acima disso, paga o total pela chave
+  const q = muitos ? minimo : Math.min(10, Math.max(minimo, ui.qtd || 1)), total = base + q, valor = PIX.preco * q;
+  const whats = txt => `https://wa.me/${PIX.whats}?text=${encodeURIComponent(txt)}`;
+  const msg = base ? `Olá! Fiz o Pix do Chave: ${din0(valor)} para passar de ${plurImoveis(base)} para ${plurImoveis(total)}. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`
+    : `Olá! Fiz o Pix do Chave: ${din0(valor)} por ${plurImoveis(q)}. O número do meu painel é ${fmtPid(S.pid)}. Segue o comprovante.`;
+  const chips = [...Array(10)].map((_, i) => i + 1).filter(k => k >= minimo).map(k => `<button type="button" class="chip-b" aria-pressed="${k === q}" data-a="lic-qtd" data-q="${k}">${k}</button>`).join('');
+  const rotulo = base ? `Passa de ${plurImoveis(base)} para ${plurImoveis(total)}. Total` : muitos ? `${plurImoveis(q)}. Total, uma vez só` : 'Total, uma vez só';
+  const chave = `<span>${esc(PIX.chave)}</span><br><button class="btn-mini" type="button" data-a="lic-chave">${ic('copiar')}Copiar a chave</button>`;
+  return `${muitos ? '' : `<fieldset class="campo trava-qtd"><legend>${base ? 'Quantos imóveis a mais?' : 'Quantos imóveis você tem?'}</legend><div class="chips">${chips}</div></fieldset>`}
+    <p class="trava-valor"><span>${rotulo}</span><b>${din0(valor)}</b></p>
+    ${muitos ? `<p class="trava-chave">Faça o Pix de ${din0(valor)} com a chave aleatória<br>${chave}</p>`
+      : `<img class="trava-qr" src="pix-${q}.svg" width="220" height="220" alt="QR Code do Pix de ${din0(valor)}">
+    <button class="btn largo" type="button" data-a="lic-pix" data-pix="${q}">${ic('copiar')}Copiar o Pix copia e cola</button>
+    <p class="trava-chave">Ou faça o Pix de ${din0(valor)} com a chave aleatória<br>${chave}</p>`}
     <div class="trava-num"><span>Número do seu painel</span><b>${fmtPid(S.pid)}</b></div>
-    <a class="btn btn-sec largo" href="https://wa.me/${PIX.whats}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${ic('balao')}Já paguei: mandar o comprovante</a>
-    <form class="trava-form" data-form="liberar" novalidate>
+    <a class="btn btn-sec largo" href="${whats(msg)}" target="_blank" rel="noopener">${ic('balao')}Já paguei: mandar o comprovante</a>
+    ${muitos ? '' : `<p class="dica">Mais de 10 imóveis? <a class="link" href="${whats('Olá! Tenho mais de 10 imóveis e quero o Chave. O número do meu painel é ' + fmtPid(S.pid) + '.')}" target="_blank" rel="noopener">Chame no WhatsApp</a>.</p>`}
+    ${emFolha ? '<div class="trava-form">' : '<form class="trava-form" data-form="liberar" novalidate>'}
       <label class="campo"><span>Recebeu o código de liberação?</span><textarea name="codigo" rows="3" class="codigo-in" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Cole aqui o código ou a mensagem inteira"></textarea></label>
       <p class="dica erro" id="trava-erro" role="alert" hidden></p>
-      <button class="btn largo" type="submit">${ic('cadeado')}Liberar o painel</button>
-    </form>
-    <div class="trava-pe"><button class="btn-mini" type="button" data-a="carregar-exemplo">Voltar ao exemplo</button><button class="btn-mini" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button></div>
+      <button class="btn largo" type="submit">${ic('cadeado')}Liberar</button>
+    ${emFolha ? '</div>' : '</form>'}`;
+}
+function viewTrava() {
+  const mais = liberado() && excedeu(), base = mais ? LIC.n : 0;
+  return `<div class="trava-caixa">
+    <svg class="bv-marca" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" class="marca-bg"/><g class="marca-chave"><circle cx="12.2" cy="12.2" r="4.4"/><path d="M15.4 15.4 24.2 24.2M20 20l2.7-2.7M23.2 23.2l2.3-2.3"/></g></svg>
+    <h2 id="trava-t" tabindex="-1">${mais ? 'Libere mais imóveis' : 'Libere o seu painel'}</h2>
+    <p class="calmo">${mais ? `A liberação deste painel cobre ${plurImoveis(LIC.n)} e ele tem ${S.imoveis.length}. Cada imóvel a mais custa <b>R$ ${PIX.preco}</b>, uma vez só.` : `<b>R$ ${PIX.preco} por imóvel</b>, em um Pix só. Assim que o pagamento for confirmado, o painel é todo seu.${S.imoveis.length > 1 ? ` Este painel já tem ${S.imoveis.length} imóveis.` : ''}`}</p>
+    ${corpoPagar(base)}
+    <div class="trava-pe">${S.imoveis.length ? `<button class="btn-mini" type="button" data-a="backup">${ic('baixar')}Baixar backup</button>` : ''}<button class="btn-mini" type="button" data-a="carregar-exemplo">Voltar ao exemplo</button><button class="btn-mini" type="button" data-a="entrar-conta">${ic('chave')}Já uso em outro aparelho</button></div>
   </div>`;
+}
+/* chamada quando alguém tenta passar do limite: mostra o preço do que falta */
+const abrirMais = () => { ui.qtd = 1; folhaMais(); };
+function folhaMais() {
+  const n = LIC.n;
+  folha('Libere mais imóveis', `<p class="calmo">O seu painel está liberado para <b>${plurImoveis(n)}</b>, e você já usa ${S.imoveis.length}. Cada imóvel a mais custa <b>R$ ${PIX.preco}</b>, uma vez só.</p>${corpoPagar(n, true)}`, { attrs: 'data-form="liberar"', refazer: folhaMais, rodape: `<footer class="folha-pe"><button class="btn btn-sec largo" type="button" data-a="fechar">Agora não</button></footer>` });
 }
 function mostrarTrava(on) {
   let el = $('#trava');
   for (const x of $$('.app > *')) x.inert = on;
   document.body.classList.toggle('travado', on);
   if (!on) { el?.remove(); return; }
-  if (el && el.dataset.pid === S.pid) return; // já está na tela: não apaga o que a pessoa está colando
+  const marca = `${S.pid}|${excedeu() ? 'mais' : 'novo'}`;
+  if (el && el.dataset.pid === marca) return; // já está na tela: não apaga o que a pessoa está colando
   const novo = !el;
   if (novo) {
     el = document.createElement('div');
@@ -1519,7 +1570,7 @@ function mostrarTrava(on) {
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'trava-t');
     document.body.appendChild(el);
   }
-  el.dataset.pid = S.pid || '';
+  el.dataset.pid = marca;
   el.innerHTML = viewTrava();
   if (novo && !dlg.open) $('#trava-t').focus();
 }
@@ -1625,6 +1676,7 @@ const inputValor = (nome, v, extra = '') => `<input name="${nome}" inputmode="de
 
 /* ---------- imóvel ---------- */
 function formImovel(id) {
+  if (!id && !podeNovoImovel()) { abrirMais(); return; } // a liberação cobre um número de imóveis: para ter mais, paga a diferença
   const im = id ? imovelPor(id) : null, v = im || { nome: '', cidade: '', endereco: '', capacidade: '', diaria: 0, limpeza: 0, entradaHora: '15:00', saidaHora: '11:00', site: '' };
   folha(im ? 'Editar imóvel' : 'Novo imóvel', `
     ${campo('Nome do imóvel', `<input name="nome" maxlength="60" required placeholder="Ex.: Casa da Praia" value="${esc(v.nome)}" ${im ? '' : 'autofocus'}>`)}
@@ -2429,8 +2481,15 @@ const ACOES = {
   },
 
   backup: () => { baixar(`painel-backup-${hoje()}.json`, JSON.stringify(S, null, 1), 'application/json'); toast('Backup baixado. Guarde o arquivo num lugar seguro.'); },
-  'lic-pix': () => copiar(PIX.copiaECola, 'Pix copiado. Cole no app do seu banco, em Pix copia e cola.'),
+  'lic-pix': b => { const c = PIX.copia[Number(b.dataset.pix)]; if (c) copiar(c, 'Pix copiado. Cole no app do seu banco, em Pix copia e cola.'); }, // o botão leva a quantidade que está na tela
+  'lic-qtd': b => {
+    ui.qtd = Number(b.dataset.q) || 1;
+    if (dlg.open && folhaAtual) { refazerFolha(); return; }
+    const el = $('#trava'); if (!el) return;
+    const texto = $('#trava [name="codigo"]')?.value || ''; el.innerHTML = viewTrava(); const ta = $('#trava [name="codigo"]'); if (ta) ta.value = texto;
+  },
   'lic-chave': () => copiar(PIX.chave, 'Chave Pix copiada'),
+  'mais-imoveis': abrirMais,
   'lic-copiar': b => copiar(b.dataset.cod, 'Código copiado'),
   'carregar-exemplo': () => {
     const carregar = () => { const { nome, tema } = S.perfil; mudar(() => { S = exemplo(); S.perfil.nome = nome; S.perfil.tema = tema; }, 'Exemplo carregado'); irPara(inicioDaArea()); };
@@ -2454,7 +2513,7 @@ const ACOES = {
    recebe as peças do painel e devolve as abas, as telas e as ações da área. */
 if (typeof window.ChaveVendas === 'function') {
   CV = window.ChaveVendas({
-    estado: () => S, ui, render, irPara, mudar, folha, fechar, erro, excluirCom, toast, copiar, linkWhats, saudacao, vazioBox,
+    estado: () => S, ui, render, irPara, mudar, folha, fechar, erro, excluirCom, toast, copiar, linkWhats, saudacao, vazioBox, podeNovoImovel, folhaMais: abrirMais,
     imprimir: html => { $('#impressao').innerHTML = html; fechar(); setTimeout(() => window.print(), 60); },
     esc, ic, uid, din, din0, lerValor, valorOu0, plural, soma, r2, hoje, parse, ehData, addDias, difDias, mesDe, addMes, diasNoMes, pad, feriado,
     rotData, rotDataBR, rotDataLonga, rotDia, MES_C, cabeca, bloco, linkAcao, medidor, campo, radios, inputValor, td, $,

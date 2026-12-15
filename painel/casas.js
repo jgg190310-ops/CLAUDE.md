@@ -1115,6 +1115,7 @@ const ACOES = {
   'v-ficha': b => { const c = casaPor(idDe(b)); if (c) folhaTexto('Texto do anúncio', textoAnuncio(c)); },
   'v-levar-temporada': b => {
     const c = casaPor(idDe(b)); if (!c) return;
+    if (!A.podeNovoImovel()) { A.folhaMais(); return; } // a liberação cobre um número de imóveis
     const id = uid();
     mudar(() => { st().imoveis.push({ id, nome: c.nome, cidade: c.cidade, endereco: c.endereco, capacidade: 0, diaria: n(c.saida.diaria), limpeza: 0, entradaHora: '15:00', saidaHora: '11:00', site: c.anuncio.link || '', calendarios: [] }); c.temporada = id; }, 'A casa entrou na área de Temporada. Troque de área no topo para ver.');
   },

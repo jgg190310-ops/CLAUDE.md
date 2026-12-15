@@ -892,3 +892,12 @@ body:not(.area-v) .nav-v, body.area-v .nav-t { display: none; }
 .como ol { margin: 0; padding: 0 0 6px 20px; display: flex; flex-direction: column; gap: 6px; font-size: .88rem; color: var(--ink-2); }
 .como ol b { color: var(--ink); font-weight: 600; }
 .como .dica { margin: 4px 0 10px; }
+
+/* quantidade de imóveis e preço */
+.trava-qtd .chips { gap: 6px; }
+.trava-qtd .chip-b { min-width: 44px; justify-content: center; padding: 0 12px; }
+.trava-valor { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.trava-valor span { font-size: .84rem; color: var(--ink-2); }
+.trava-valor b { font: 600 1.4rem var(--f-body); letter-spacing: -.02em; white-space: nowrap; }
+.folha .trava-qr { margin: 2px auto; }
+.folha .trava-form { margin-top: 4px; }
