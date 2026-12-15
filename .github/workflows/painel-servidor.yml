@@ -5,6 +5,8 @@ name: Servidor do painel (Cloudflare)
 # As chaves ficam nos secrets do repositório (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   token da Cloudflare com o modelo "Edit Cloudflare Workers" (obrigatório)
 #   ANTHROPIC_API_KEY      chave da API da Anthropic, para o resumo com IA (sem ela, o resto funciona)
+#   MP_ACCESS_TOKEN        Access Token de produção do Mercado Pago, para o pagamento com liberação automática
+#                          (sem ele, o painel segue no caminho manual: Pix pela chave e código gerado à mão)
 #   CLOUDFLARE_ACCOUNT_ID  (opcional) só se o token tiver acesso a mais de uma conta
 
 on:
@@ -31,6 +33,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      MP_ACCESS_TOKEN: ${{ secrets.MP_ACCESS_TOKEN }}
     steps:
       - name: Confere se as chaves estão nos secrets
         id: chaves
@@ -43,6 +46,9 @@ jobs:
           fi
           if [ -z "$ANTHROPIC_API_KEY" ]; then
             echo "::notice::Sem o secret ANTHROPIC_API_KEY: a nuvem e os calendários funcionam, o resumo com IA fica desligado."
+          fi
+          if [ -z "$MP_ACCESS_TOKEN" ]; then
+            echo "::notice::Sem o secret MP_ACCESS_TOKEN: o pagamento automático fica desligado e o painel usa o caminho manual."
           fi
 
       - uses: actions/checkout@v4
@@ -69,6 +75,11 @@ jobs:
         if: steps.chaves.outputs.pronto == 'sim' && env.ANTHROPIC_API_KEY != ''
         working-directory: painel/servidor
         run: printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY
+
+      - name: Guarda o token do Mercado Pago no worker
+        if: steps.chaves.outputs.pronto == 'sim' && env.MP_ACCESS_TOKEN != ''
+        working-directory: painel/servidor
+        run: printf '%s' "$MP_ACCESS_TOKEN" | npx wrangler secret put MP_ACCESS_TOKEN
 
       - name: Testa o servidor
         if: steps.chaves.outputs.pronto == 'sim'

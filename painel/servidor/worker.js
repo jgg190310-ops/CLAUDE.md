@@ -13,6 +13,10 @@
  *      por outro canal.
  *   4. IA: escreve o resumo do dia e as sugestões com o Claude. Precisa do secret
  *      ANTHROPIC_API_KEY; sem ele, o resto funciona e o painel usa o resumo por regras.
+ *   5. Pagamento: abre a página de pagamento do Mercado Pago (cartão ou Pix), confere o
+ *      pagamento quando o Mercado Pago avisa e assina o código que libera o painel.
+ *      Precisa do secret MP_ACCESS_TOKEN; sem ele, o painel segue no caminho manual
+ *      (Pix pela chave, comprovante e código gerado à mão).
  *
  * Caminhos:
  *   GET    /ping
@@ -23,9 +27,12 @@
  *   GET    /agenda/:token.ics?sem=airbnb|booking
  *   GET    /ics?url=https://...
  *   POST   /ia                       { fatos }   headers x-cofre-id e x-cofre-auth
+ *   POST   /pagar                    { pid, modo, q, plano, licenca, volta }  →  { pedido, url, valor }
+ *   POST   /mp/aviso                 aviso do Mercado Pago (webhook)
+ *   GET    /liberacao?pedido=ID      →  { situacao: 'aberto' | 'recusado' | 'pago', codigo }
  *
  * Variáveis (wrangler.toml): ORIGENS, IA_LIMITE_DIA, IA_LIMITE_CONTA.
- * Secret: ANTHROPIC_API_KEY.
+ * Secrets: ANTHROPIC_API_KEY, MP_ACCESS_TOKEN.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { DurableObject } from 'cloudflare:workers';
@@ -132,6 +139,32 @@ export class Cofre extends DurableObject {
     if (atual && atual !== dono) return false;
     await this.ctx.storage.deleteAll();
     return true;
+  }
+
+  /* pagamento automático: um pedido (ou um painel) guarda poucos campos soltos */
+  async guardar(campos) { await this.ctx.storage.put(campos); return true; }
+  async campos() { return Object.fromEntries(await this.ctx.storage.list({ limit: 40 })); }
+
+  /* A chave que assina as liberações nasce aqui, na primeira vez, e nunca sai: quem chama recebe só a assinatura
+     e a parte pública (que vai escrita no painel, para ele conferir os códigos). */
+  _chaveLic() {
+    this._lic ||= (async () => {
+      let jwk = await this.ctx.storage.get('lic:priv'), pub = await this.ctx.storage.get('lic:pub');
+      if (!jwk || !pub) {
+        const par = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+        jwk = await crypto.subtle.exportKey('jwk', par.privateKey);
+        pub = b64(new Uint8Array(await crypto.subtle.exportKey('raw', par.publicKey)));
+        await this.ctx.storage.put({ 'lic:priv': jwk, 'lic:pub': pub });
+      }
+      return { priv: await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']), pub };
+    })();
+    this._lic.catch(() => { this._lic = null; });
+    return this._lic;
+  }
+  async pubLic() { return (await this._chaveLic()).pub; }
+  async assinarLic(texto) {
+    const { priv } = await this._chaveLic();
+    return new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, new TextEncoder().encode(texto)));
   }
 
   /* contador geral (limite diário da IA para o servidor todo) */
@@ -264,12 +297,196 @@ async function pedirIA(env, fatos) {
   };
 }
 
+/* ---------- pagamento automático (Mercado Pago) e código de liberação ----------
+   O preço e o formato do código são os mesmos do painel (painel.js) e do gerador (gerador.html): mudou lá, mude aqui.
+   O painel manda o que quer comprar; o valor é calculado AQUI. O código só é assinado depois de o Mercado Pago
+   confirmar, por consulta feita com o token do vendedor, um pagamento aprovado daquele pedido e daquele valor. */
+const PRECO = 150;
+const PLANOS = { m: { meses: 1, valor: 50, fala: 'plano mensal' }, t: { meses: 3, valor: 135, fala: 'plano de 3 meses' }, a: { meses: 12, valor: 500, fala: 'plano de 1 ano' } };
+const DIA0 = '2026-01-01'; // o código guarda a validade em dias contados daqui
+const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+// chaves públicas dos geradores à mão (as mesmas de LIC_PUBS no painel): servem para conferir a liberação que a pessoa já tem
+const LIC_GERADORES = [
+  'BAvY30Y/CUcJBBtELxBjefV2OiM0TfrXl0y67reB2k58mVqFayS23KsLziZT7fap8syNMx7nRfRXF+qUxSe3XYY=',
+  'BC0YYTtUgLLI4W2oo3Ry2Xu/4lKFDleNCLjKUbPMCcpdBu21qkBcPQrdtbl21PYg6o1H4ZXKu628+rSlUKIMx1w=',
+];
+const b64 = u => { let t = ''; for (const x of u) t += String.fromCharCode(x); return btoa(t); };
+const deB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+function b32(bytes) {
+  let bits = 0, v = 0, out = '';
+  for (const b of bytes) { v = (v << 8) | b; bits += 8; while (bits >= 5) { bits -= 5; out += B32[(v >> bits) & 31]; } v &= (1 << bits) - 1; }
+  return bits ? out + B32[(v << (5 - bits)) & 31] : out;
+}
+function deB32(txt) {
+  let bits = 0, v = 0; const out = [];
+  for (const c of String(txt).toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1')) {
+    const i = B32.indexOf(c); if (i < 0) return null;
+    v = (v << 5) | i; bits += 5;
+    if (bits >= 8) { bits -= 8; out.push((v >> bits) & 255); }
+    v &= (1 << bits) - 1;
+  }
+  return new Uint8Array(out);
+}
+const dataUTC = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const diasEntre = (a, b) => Math.round((dataUTC(a) - dataUTC(b)) / 864e5);
+const somaDias = (s, n) => new Date(dataUTC(s).getTime() + n * 864e5).toISOString().slice(0, 10);
+function maisMeses(s, n) { // o mesmo dia, n meses à frente (31 de janeiro + 1 mês = fim de fevereiro)
+  const d = dataUTC(s), dia = d.getUTCDate();
+  d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+  d.setUTCDate(Math.min(dia, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d.toISOString().slice(0, 10);
+}
+const ehPid = s => typeof s === 'string' && s.length === 8 && [...s].every(c => B32.includes(c));
+const ehPedido = s => /^[A-Za-z0-9_-]{24,64}$/.test(s || '');
+const plural = n => `${n} ${n === 1 ? 'imóvel' : 'imóveis'}`;
+
+let pubCache = null; // a parte pública não muda: uma consulta por instância do worker
+async function pubServidor(env) { return (pubCache ||= await instancia(env, 'licencas').pubLic()); }
+
+/* a liberação que a pessoa já tem (para comprar mais imóveis ou renovar em cima dela): { n, ate } ou null */
+async function licencaVale(env, pid, codigo) {
+  const bytes = deB32(codigo || '');
+  if (!bytes || ![64, 65, 67].includes(bytes.length)) return null;
+  const v = bytes.length === 64 ? 1 : bytes.length === 65 ? 2 : 3;
+  const n = v === 1 ? Infinity : bytes[0], dias = v === 3 ? (bytes[1] << 8) | bytes[2] : 0, sig = bytes.slice(bytes.length - 64);
+  if (v > 1 && !(n >= 1)) return null;
+  const msg = new TextEncoder().encode(v === 1 ? `chave|1|${pid}|sempre` : v === 2 ? `chave|2|${pid}|${n}` : `chave|3|${pid}|${n}|${dias}`);
+  for (const pub of [...LIC_GERADORES, await pubServidor(env)]) {
+    const k = await crypto.subtle.importKey('raw', deB64(pub), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    if (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sig, msg)) return { n, ate: v === 3 ? somaDias(DIA0, dias) : '' };
+  }
+  return null;
+}
+/* o código novo: quantidade de imóveis + validade (ou só a quantidade, para quem não tem mensalidade) */
+async function emitirLicenca(env, pid, n, ate) {
+  const dias = ate ? diasEntre(ate, DIA0) : 0;
+  if (!(n >= 1 && n <= 255) || (ate && !(dias >= 0 && dias < 65536))) throw new Falha(400, 'Esse pedido não cabe em uma liberação.');
+  const sig = await instancia(env, 'licencas').assinarLic(ate ? `chave|3|${pid}|${n}|${dias}` : `chave|2|${pid}|${n}`);
+  return b32(ate ? [n, dias >> 8, dias & 255, ...sig] : [n, ...sig]);
+}
+
+async function mercadoPago(env, metodo, caminho, corpo) {
+  const base = String(env.MP_API_BASE || 'https://api.mercadopago.com').replace(/\/+$/, '');
+  let res, d = null;
+  try {
+    res = await fetch(base + caminho, {
+      method: metodo,
+      headers: { authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'content-type': 'application/json', ...(metodo === 'POST' ? { 'x-idempotency-key': crypto.randomUUID() } : {}) },
+      body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+    d = await res.json();
+  } catch (e) { console.error('mercado pago', caminho.split('?')[0], String(e)); throw new Falha(502, 'O pagamento não abriu agora. Tente de novo em instantes.'); }
+  if (!res.ok) { console.error('mercado pago', metodo, caminho.split('?')[0], res.status, JSON.stringify(d).slice(0, 400)); throw new Falha(res.status === 404 ? 404 : 502, 'O pagamento não abriu agora. Tente de novo em instantes.'); }
+  return d;
+}
+
+/* o pedido: quanto custa e o que ele libera. A validade só é fechada na hora em que o pagamento é aprovado. */
+async function abrirPedido(req, env) {
+  const c = await corpoJSON(req, 4096), pid = String(c.pid || '').toUpperCase(), modo = String(c.modo || '');
+  if (!ehPid(pid)) throw new Falha(400, 'Número do painel inválido.');
+  if (!['novo', 'mais', 'renovar'].includes(modo)) throw new Falha(400, 'Pedido em formato errado.');
+  const q = modo === 'renovar' ? 0 : Math.floor(Number(c.q)), plano = modo === 'mais' ? null : PLANOS[c.plano];
+  if (modo !== 'renovar' && !(q >= 1 && q <= 200)) throw new Falha(400, 'Quantidade de imóveis inválida.');
+  if (modo !== 'mais' && !plano) throw new Falha(400, 'Plano inválido.');
+  let volta = '';
+  try { const u = new URL(String(c.volta || '')); if (String(env.ORIGENS || '').split(',').map(s => s.trim()).includes(u.origin)) volta = u.origin + u.pathname; } catch (e) { /* cai no erro abaixo */ }
+  if (!volta) throw new Falha(400, 'Endereço de volta inválido.');
+
+  const atual = c.licenca ? await licencaVale(env, pid, c.licenca) : null;
+  let n, valor, titulo;
+  if (modo === 'novo') { n = q; valor = PRECO * q + plano.valor; titulo = `Chave: liberação de ${plural(q)} + ${plano.fala}`; }
+  else if (modo === 'mais') {
+    if (!atual || !Number.isFinite(atual.n)) throw new Falha(409, 'Não achei a liberação atual deste painel. Chame no WhatsApp.');
+    n = atual.n + q; valor = PRECO * q; titulo = `Chave: mais ${plural(q)} (de ${atual.n} para ${n})`;
+  } else {
+    if (!atual || !atual.ate) throw new Falha(409, 'Não achei a mensalidade atual deste painel. Chame no WhatsApp.');
+    n = atual.n; valor = plano.valor; titulo = `Chave: mensalidade, ${plano.fala}`;
+  }
+  if (!(n <= 255)) throw new Falha(400, 'Acima de 255 imóveis a liberação é feita pelo WhatsApp.');
+  if (!(await instancia(env, 'geral').contar(`pagar:${hoje()}`, 3000)) || !(await instancia(env, `painel:${pid}`).contar(`pagar:${hoje()}`, 40))) throw new Falha(429, 'Muitos pedidos de pagamento hoje. Tente de novo mais tarde ou chame no WhatsApp.');
+
+  const id = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/\+/g, '-').replace(/\//g, '_');
+  const pref = await mercadoPago(env, 'POST', '/checkout/preferences', {
+    items: [{ id: `chave-${modo}`, title: titulo, quantity: 1, currency_id: 'BRL', unit_price: valor }],
+    external_reference: id,
+    back_urls: { success: `${volta}#pago=${id}`, pending: `${volta}#pago=${id}`, failure: `${volta}#pago=${id}` },
+    auto_return: 'approved',
+    notification_url: `${new URL(req.url).origin}/mp/aviso`,
+    payment_methods: { excluded_payment_types: [{ id: 'ticket' }], installments: 12 },
+    statement_descriptor: 'CHAVE PAINEL',
+    metadata: { painel: pid, modo },
+  });
+  if (!pref || !pref.init_point) throw new Falha(502, 'O pagamento não abriu agora. Tente de novo em instantes.');
+  await instancia(env, `pedido:${id}`).guardar({ pid, modo, n, valor, meses: plano ? plano.meses : 0, ateBase: atual ? atual.ate : '', status: 'aberto', criado: Date.now(), url: pref.init_point });
+  return { pedido: id, url: pref.init_point, valor };
+}
+
+/* um pagamento do Mercado Pago chegou (pelo aviso ou pela consulta): se está aprovado e bate com o pedido, assina a liberação */
+async function fecharPedido(env, pag) {
+  const id = pag && pag.external_reference;
+  if (!ehPedido(id)) return null;
+  const caixa = instancia(env, `pedido:${id}`), ped = await caixa.campos();
+  if (!ped.pid) return null;
+  if (ped.status === 'pago') return ped;
+  if (pag.status !== 'approved') {
+    if (['rejected', 'cancelled'].includes(pag.status) && ped.status === 'aberto') await caixa.guardar({ recusado: Date.now() });
+    return ped;
+  }
+  if (pag.currency_id !== 'BRL' || Math.round(Number(pag.transaction_amount) * 100) !== ped.valor * 100) { console.error('pagamento com valor diferente do pedido', id, pag.transaction_amount, ped.valor); return ped; }
+  // a mensalidade conta a partir do dia do pagamento; quem renova antes de vencer soma a partir do fim do período atual
+  const ate = ped.modo === 'mais' ? ped.ateBase : maisMeses(ped.ateBase && ped.ateBase > hoje() ? ped.ateBase : hoje(), ped.meses);
+  const codigo = await emitirLicenca(env, ped.pid, ped.n, ate);
+  const fim = { status: 'pago', codigo, ate, pagamento: String(pag.id), pagoEm: Date.now() };
+  await caixa.guardar(fim);
+  await instancia(env, `painel:${ped.pid}`).guardar({ codigo, n: ped.n, ate, em: Date.now() });
+  return { ...ped, ...fim };
+}
+
 /* ---------- rotas ---------- */
 async function rota(req, env) {
   const url = new URL(req.url), p = url.pathname.replace(/\/+$/, '') || '/', m = req.method;
   if (m === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
 
-  if (p === '/ping' || p === '/') return json(req, env, { ok: true, servidor: 'painel', versao: VERSAO, ia: !!env.ANTHROPIC_API_KEY });
+  if (p === '/ping' || p === '/') {
+    // licpub: a parte pública da chave que assina as liberações. O painel só liga o pagamento automático se conhecer essa chave.
+    return json(req, env, { ok: true, servidor: 'painel', versao: VERSAO, ia: !!env.ANTHROPIC_API_KEY, pagamento: !!env.MP_ACCESS_TOKEN, licpub: await pubServidor(env) });
+  }
+
+  if (p === '/pagar' && m === 'POST') {
+    if (!env.MP_ACCESS_TOKEN) throw new Falha(503, 'O pagamento automático ainda não foi ligado neste servidor.');
+    return json(req, env, await abrirPedido(req, env));
+  }
+
+  // O aviso do Mercado Pago só diz "olhe o pagamento tal": o que vale é a consulta feita aqui, com o token do vendedor.
+  if (p === '/mp/aviso' && m === 'POST') {
+    if (!env.MP_ACCESS_TOKEN) return new Response('ok');
+    let corpo = {}; try { corpo = JSON.parse((await req.text()).slice(0, 8192) || '{}'); } catch (e) { /* aviso antigo vem só no endereço */ }
+    const tipo = corpo.type || url.searchParams.get('type') || url.searchParams.get('topic') || '';
+    const idPag = String(corpo.data?.id || url.searchParams.get('data.id') || (url.searchParams.get('topic') === 'payment' ? url.searchParams.get('id') : '') || '');
+    if (tipo === 'payment' && /^\d{1,20}$/.test(idPag)) {
+      try { await fecharPedido(env, await mercadoPago(env, 'GET', `/v1/payments/${idPag}`)); }
+      catch (e) { if (!(e instanceof Falha && e.status === 404)) return new Response('tente de novo', { status: 500 }); }
+    }
+    return new Response('ok');
+  }
+
+  if (p === '/liberacao' && m === 'GET') {
+    const id = url.searchParams.get('pedido');
+    if (!ehPedido(id)) throw new Falha(400, 'Pedido inválido.');
+    const caixa = instancia(env, `pedido:${id}`);
+    let ped = await caixa.campos();
+    if (!ped.pid) throw new Falha(404, 'Pedido não encontrado.');
+    // o aviso pode atrasar ou se perder: de tempos em tempos, pergunta ao Mercado Pago pelos pagamentos deste pedido
+    if (ped.status !== 'pago' && env.MP_ACCESS_TOKEN && Date.now() - (ped.buscado || 0) > 8000) {
+      await caixa.guardar({ buscado: Date.now() });
+      try {
+        const r = await mercadoPago(env, 'GET', `/v1/payments/search?external_reference=${encodeURIComponent(id)}&sort=date_created&criteria=desc&limit=10`);
+        for (const pag of (r && r.results) || []) { const f = await fecharPedido(env, pag); if (f && f.status === 'pago') { ped = f; break; } }
+        if (ped.status !== 'pago') ped = await caixa.campos();
+      } catch (e) { /* tenta de novo na próxima consulta */ }
+    }
+    return json(req, env, ped.status === 'pago' ? { situacao: 'pago', codigo: ped.codigo } : { situacao: ped.recusado ? 'recusado' : 'aberto', url: ped.url, valor: ped.valor });
+  }
 
   const ag = /^\/agenda\/([A-Za-z0-9_-]+)(?:\.ics)?$/.exec(p);
   if (ag && m === 'GET') {
