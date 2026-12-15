@@ -1571,7 +1571,11 @@ function pedidoTxt(c) {
   if (c.modo === 'mais') return `${din0(c.valor)} para passar de ${plurImoveis(c.base)} para ${plurImoveis(c.total)}.${LIC.ate ? ` A mensalidade está paga até ${dataBR(LIC.ate)}.` : ''}`;
   return `${din0(c.valor)} (${din0(c.imoveis)} por ${plurImoveis(c.q)} + ${din0(c.plano.valor)} do ${c.plano.fala}).`;
 }
-const fimPedido = () => `O número do meu painel é ${fmtPid(S.pid)}. Li e aceito os termos e condições.`;
+/* O painel tem mais de um endereço. Quando está no endereço próprio, o pedido leva o endereço junto,
+   para o gerador montar o link de liberação para o lugar onde o painel da pessoa está guardado. */
+const ENDERECOS = ['painelchave.com.br'];
+const meuEndereco = () => { const h = location.hostname.replace(/^www\./, ''); return ENDERECOS.includes(h) ? ` (${h})` : ''; };
+const fimPedido = () => `O número do meu painel é ${fmtPid(S.pid)}${meuEndereco()}. Li e aceito os termos e condições.`;
 const msgComprovante = c => `Olá! Fiz o Pix do Chave: ${pedidoTxt(c)} ${fimPedido()} Segue o comprovante.`;
 const msgCartao = c => `Olá! Quero pagar o Chave no cartão: ${pedidoTxt(c)} ${fimPedido()} Pode me mandar o link de pagamento?`;
 const valorPg = (rot, v, cls = 'trava-valor') => `<p class="${cls}"><span>${rot}</span><b${v >= 1000 ? ' class="longo"' : ''}>${din0(v)}</b></p>`;

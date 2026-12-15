@@ -21,8 +21,10 @@
   label { display: flex; flex-direction: column; gap: 6px; font-size: .85rem; font-weight: 500; color: var(--ink-2); }
   textarea { font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; min-height: 88px; resize: vertical; }
   textarea:focus { outline: none; border-color: var(--ink); }
-  input[type=number], input[type=date] { font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; width: 100%; box-sizing: border-box; }
-  input[type=number]:focus, input[type=date]:focus { outline: none; border-color: var(--ink); }
+  input[type=number], input[type=date], input[type=url] { font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px; width: 100%; box-sizing: border-box; }
+  input[type=number]:focus, input[type=date]:focus, input[type=url]:focus { outline: none; border-color: var(--ink); }
+  .cartao { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: var(--surface-2); }
+  .cartao b { color: var(--ink); }
   input[type=date] { min-height: 48px; -webkit-appearance: none; appearance: none; }
   .marcar { flex-direction: row; align-items: center; gap: 10px; font-size: .92rem; color: var(--ink); }
   .marcar input { width: 22px; height: 22px; flex: none; accent-color: var(--ink); }
@@ -89,6 +91,20 @@
       </label>
       <label class="marcar"><input type="checkbox" name="sem" id="sem">Sem mensalidade (cliente antigo, que pagou uma vez só)</label>
       <p class="aviso" id="conta-pix" hidden></p>
+      <!-- pedido no cartão: o link vai antes, o código só depois do pagamento -->
+      <div class="cartao" id="cartao" hidden>
+        <p><b>Pedido no cartão.</b> Faça nesta ordem:</p>
+        <ol>
+          <li>No PicPay, crie o link de <b id="cartao-valor"></b> (Cobrar → Link de pagamento).</li>
+          <li>Cole o link aqui embaixo e mande a mensagem ao cliente.</li>
+          <li>Quando o pagamento aparecer no PicPay, toque em "Gerar a liberação".</li>
+        </ol>
+        <label>Link de pagamento
+          <input type="url" id="cartao-link" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Cole aqui o link que o PicPay criou">
+        </label>
+        <button type="button" class="sec" id="cartao-copiar">Copiar a mensagem com o link</button>
+        <p id="cartao-copiado" class="ok" role="status"></p>
+      </div>
       <p class="erro" id="alerta" hidden></p>
       <p class="erro" id="erro" role="alert" hidden></p>
       <button type="submit">Gerar a liberação</button>
@@ -98,7 +114,7 @@
       <p class="ok">Liberação pronta</p>
       <p>Painel <span class="num" id="num"></span> · <b id="num-imoveis"></b></p>
       <p id="ainda-nao" class="aviso" hidden>Atenção: enquanto a sua chave não estiver no painel, este código ainda não libera.</p>
-      <p>Confira se o Pix caiu no banco antes de mandar.</p>
+      <p>Confira se o pagamento caiu antes de mandar.</p>
       <div class="msg" id="msg"></div>
       <button type="button" id="copiar">Copiar a mensagem</button>
       <a class="btn sec" id="whats" href="#" target="_blank" rel="noopener">Mandar pelo WhatsApp</a>
@@ -250,6 +266,9 @@ $('#btn-restaurar').addEventListener('click', async () => {
 $('#btn-pub').addEventListener('click', () => copiarTexto(chave.pub, '#pub-copiado', 'Copiado. Agora mande para o Claude.'));
 $('#btn-backup').addEventListener('click', () => copiarTexto(`Cópia de segurança do gerador do Chave. Não mande para ninguém.\n${chave.txt}`, '#backup-copiado', 'Copiado. Cole nas suas notas e guarde.'));
 
+// o painel tem mais de um endereço: se a mensagem do cliente diz em qual ele está, o link de liberação vai para lá; senão, para o endereço deste gerador
+const ENDERECOS = { 'painelchave.com.br': 'https://painelchave.com.br/' };
+const baseDoPedido = txt => { const m = /\(((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+)\)/i.exec(String(txt || '')); return (m && ENDERECOS[m[1].toLowerCase().replace(/^www\./, '')]) || new URL('./', location.href).href; };
 let mensagem = '', ateMexido = false;
 const ultimaDe = pid => { let h = []; try { h = JSON.parse(ler(K_HIST)) || []; } catch (e) { h = []; } return h.find(x => x.pid === pid) || null; };
 $('#f').addEventListener('submit', async e => {
@@ -264,7 +283,7 @@ $('#f').addEventListener('submit', async e => {
   if (!sem && !/^\d{4}-\d{2}-\d{2}$/.test(ate)) return falha('Falta dizer até quando a mensalidade fica paga. Escolha a data, ou marque "Sem mensalidade" se for cliente antigo.', '#ate');
   if (ate && !(diasDesde0(ate) >= 0 && diasDesde0(ate) < 65536)) return falha('Essa data não serve. Escolha uma data de 2026 em diante.', '#ate');
   const cod = await liberacao(pid, n, ate);
-  const link = new URL('./', location.href).href + '#liberar=' + cod;
+  const link = baseDoPedido(fd.get('txt')) + '#liberar=' + cod;
   mensagem = `Pagamento confirmado, obrigado! Seu painel fica liberado para ${imoveisTxt(n)}${ate ? `, com a mensalidade paga até ${dataBR(ate)}` : ''}.\n\nToque no link para liberar o seu painel:\n${link}\n\nSe o painel abrir sem liberar, copie o código abaixo e cole em "Recebeu o código de liberação?":\n${cod}`;
   $('#num').textContent = fmtPid(pid);
   $('#num-imoveis').textContent = `${imoveisTxt(n)} · ${ate ? `até ${dataBR(ate)}` : 'sem mensalidade'}`;
@@ -277,6 +296,14 @@ $('#f').addEventListener('submit', async e => {
   gravar(K_HIST, JSON.stringify(h.slice(0, 200)));
   historico();
 });
+/* pedido no cartão: a mensagem que leva o link de pagamento ao cliente */
+let valorCartao = 0;
+$('#cartao-copiar').addEventListener('click', () => {
+  const link = $('#cartao-link').value.trim(), el = $('#cartao-copiado');
+  if (!/^https:\/\/\S+\.\S+/.test(link)) { el.className = 'erro'; el.textContent = 'Cole primeiro o link de pagamento (ele começa com https://).'; return; }
+  el.className = 'ok';
+  copiarTexto(`Segue o link para pagar R$ ${reais(valorCartao)} no cartão de crédito:\n${link}\n\nAssim que o pagamento aparecer aqui, eu te mando o código de liberação do painel.`, '#cartao-copiado', 'Mensagem copiada. Cole na conversa do cliente.');
+});
 /* enquanto a mensagem é colada: preenche a validade, mostra quanto conferir no banco e o que não bate com o histórico */
 function atualizarConta() {
   const txt = $('#txt').value, p = lerPedido(txt), pid = acharPid(txt), n = Number($('#n').value) || p.n, antes = pid ? ultimaDe(pid) : null;
@@ -285,9 +312,11 @@ function atualizarConta() {
   const sem = $('#sem').checked, ate = sem ? '' : $('#ate').value, conta = valorEsperado(p, n, antes), el = $('#conta-pix'), al = $('#alerta');
   $('#ate').disabled = sem;
   const partes = [];
-  if (conta || p.disse) partes.push(`${p.cartao ? 'Pedido no cartão. Mande o link de pagamento e só gere o código depois de ver o pagamento no PicPay' : 'Confira no banco'}: R$ ${reais(conta || p.disse)}${p.tipo === 'novo' ? ` (${imoveisTxt(n)} + ${PLANOS.find(x => x.meses === p.meses).nome})` : p.tipo === 'renovar' ? ` (${PLANOS.find(x => x.meses === p.meses).nome})` : ''}.`);
+  if (conta || p.disse) partes.push(`${p.cartao ? 'Pedido no cartão' : 'Confira no banco'}: R$ ${reais(conta || p.disse)}${p.tipo === 'novo' ? ` (${imoveisTxt(n)} + ${PLANOS.find(x => x.meses === p.meses).nome})` : p.tipo === 'renovar' ? ` (${PLANOS.find(x => x.meses === p.meses).nome})` : ''}.`);
   if (n) partes.push(`O código libera ${imoveisTxt(n)}${ate ? `, com a mensalidade paga até ${dataBR(ate)}` : sem ? ', sem mensalidade' : ''}.`);
   el.textContent = partes.join(' '); el.hidden = !partes.length;
+  valorCartao = p.cartao ? conta || p.disse : 0;
+  $('#cartao').hidden = !valorCartao; $('#cartao-valor').textContent = 'R$ ' + reais(valorCartao); $('#cartao-copiado').textContent = '';
   const est = n && pid ? estranhezas(p, n, pid, antes) : [];
   al.textContent = est.length ? 'Atenção: ' + est.join(' ') : ''; al.hidden = !est.length;
 }
