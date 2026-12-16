@@ -14,7 +14,7 @@ IA_LIMITE_CONTA = "12"
 #   PAGAMENTO_ABERTO = "sim"  abre o pagamento automático para todos os painéis;
 #   PID_TESTE = número de um painel de teste (8 letras e números, sem o tracinho). Esse painel enxerga o pagamento mesmo
 #   com ele fechado, paga R$ 1,00 e fica liberado por 1 dia. Serve para conferir tudo com dinheiro de verdade antes de abrir.
-PAGAMENTO_ABERTO = ""
+PAGAMENTO_ABERTO = "sim"
 #   ASSINATURA_ABERTA = "sim"  abre a renovação sozinha no cartão (assinatura do Mercado Pago) para todos. O painel de teste
 #   a enxerga antes e paga R$ 1,00 por mês. Abra depois do pagamento comum: é a parte que só se prova com a primeira cobrança de verdade.
 ASSINATURA_ABERTA = ""
