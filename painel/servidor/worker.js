@@ -383,8 +383,11 @@ const VALOR_TESTE = 1;
 const pidTeste = env => { const p = String(env.PID_TESTE || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); return ehPid(p) ? p : ''; };
 const ehTeste = (env, pid) => !!pid && pid === pidTeste(env);
 const aberto = env => String(env.PAGAMENTO_ABERTO || '').trim().toLowerCase() === 'sim';
-/* Oferta do primeiro mês grátis (MES_GRATIS = "sim"): a pessoa paga só a liberação dos imóveis, ganha 1 mês de mensalidade e deixa o cartão na assinatura, que cobra depois. Só vale no plano mensal e precisa da assinatura aberta. */
-const mesGratis = env => String(env.MES_GRATIS || '').trim().toLowerCase() === 'sim';
+/* Promoção de fim de ano (MES_GRATIS = "sim"): até PROMO_ATE (padrão 31/12/2026) o 1º imóvel sai de graça e cada imóvel a mais custa PROMO_EXTRA.
+   A pessoa deixa o cartão na assinatura do plano mensal, que só cobra a partir do dia seguinte ao fim da promoção; o código de liberação só sai com o cartão. */
+const PROMO_EXTRA = 89.9;
+const promoFim = env => (/^\d{4}-\d{2}-\d{2}$/.test(String(env.PROMO_ATE || '')) ? String(env.PROMO_ATE) : '2026-12-31');
+const mesGratis = env => String(env.MES_GRATIS || '').trim().toLowerCase() === 'sim' && hoje() <= promoFim(env);
 const pagamentoPara = (env, pid) => !!env.MP_ACCESS_TOKEN && (aberto(env) || ehTeste(env, pid));
 
 /* A renovação sozinha no cartão (assinatura do Mercado Pago) tem o seu próprio interruptor, ASSINATURA_ABERTA = "sim",
@@ -452,7 +455,7 @@ async function abrirPedido(req, env) {
   let n, valor, titulo;
   const gratis = modo === 'novo' && c.gratis === true && c.plano === 'm' && mesGratis(env);
   if (c.gratis === true && modo === 'novo' && !gratis) throw new Falha(409, 'O mês grátis não está disponível agora. Abra a tela de pagamento de novo.');
-  if (modo === 'novo') { n = q; valor = gratis ? reais(centavos(PRECO * q)) : reais(centavos(PRECO * q) + centavos(plano.valor)); titulo = gratis ? `Chave: liberação de ${plural(q)} + 1 mês grátis` : `Chave: liberação de ${plural(q)} + ${plano.fala}`; }
+  if (modo === 'novo') { n = q; valor = gratis ? reais(centavos(PROMO_EXTRA) * (q - 1)) : reais(centavos(PRECO * q) + centavos(plano.valor)); titulo = gratis ? `Chave: ${plural(q)} (1º grátis, ${q - 1} a ${PROMO_EXTRA.toFixed(2).replace('.', ',')})` : `Chave: liberação de ${plural(q)} + ${plano.fala}`; }
   else if (modo === 'mais') {
     if (!atual || !Number.isFinite(atual.n)) throw new Falha(409, 'Não achei a liberação atual deste painel. Chame no WhatsApp.');
     n = atual.n + q; valor = PRECO * q; titulo = `Chave: mais ${plural(q)} (de ${atual.n} para ${n})`;
@@ -465,6 +468,13 @@ async function abrirPedido(req, env) {
   if (teste) { n = 1; valor = VALOR_TESTE; titulo = 'Chave: pagamento de teste'; }
   if (!(await instancia(env, 'geral').contar(`pagar:${hoje()}`, 3000)) || !(await instancia(env, `painel:${pid}`).contar(`pagar:${hoje()}`, 40))) throw new Falha(429, 'Muitos pedidos de pagamento hoje. Tente de novo mais tarde ou chame no WhatsApp.');
 
+  const ateGratis = gratis ? somaDias(promoFim(env), 1) : '';
+  if (gratis && valor === 0) { // um imóvel só: nada a pagar, o pedido já nasce pago e segue para o cartão
+    const id0 = novoId(), codigo0 = await emitirLicenca(env, pid, n, ateGratis);
+    await instancia(env, `pedido:${id0}`).guardar({ pid, modo, n, valor: 0, meses: 1, status: 'pago', criado: Date.now(), pagoEm: Date.now(), codigo: codigo0, ate: ateGratis, gratis: true });
+    await instancia(env, `painel:${pid}`).guardar({ codigo: codigo0, n, ate: ateGratis, em: Date.now() });
+    return { pedido: id0, valor: 0, gratis: true, semPagamento: true };
+  }
   const id = novoId();
   const pref = await mercadoPago(env, 'POST', '/checkout/preferences', {
     items: [{ id: `chave-${modo}`, title: titulo, quantity: 1, currency_id: 'BRL', unit_price: valor }],
@@ -478,7 +488,7 @@ async function abrirPedido(req, env) {
     metadata: { painel: pid, modo },
   });
   if (!pref || !pref.init_point) throw new Falha(502, 'O pagamento não abriu agora. Tente de novo em instantes.');
-  await instancia(env, `pedido:${id}`).guardar({ pid, modo, n, valor, meses: plano ? plano.meses : 0, ateBase: atual ? atual.ate : '', status: 'aberto', criado: Date.now(), url: pref.init_point, ...(teste ? { teste: true } : {}), ...(gratis ? { gratis: true } : {}) });
+  await instancia(env, `pedido:${id}`).guardar({ pid, modo, n, valor, meses: plano ? plano.meses : 0, ateBase: atual ? atual.ate : '', status: 'aberto', criado: Date.now(), url: pref.init_point, ...(teste ? { teste: true } : {}), ...(gratis ? { gratis: true, ateGratis } : {}) });
   return { pedido: id, url: pref.init_point, valor, ...(gratis ? { gratis: true } : {}) };
 }
 
@@ -495,7 +505,7 @@ async function fecharPedido(env, pag) {
   }
   if (pag.currency_id !== 'BRL' || centavos(pag.transaction_amount) !== centavos(ped.valor)) { console.error('pagamento com valor diferente do pedido', id, pag.transaction_amount, ped.valor); return ped; }
   // a mensalidade conta a partir do dia do pagamento; quem renova antes de vencer soma a partir do fim do período atual
-  const ate = ped.teste ? somaDias(hoje(), 1) : ped.modo === 'mais' ? ped.ateBase : maisMeses(ped.ateBase && ped.ateBase > hoje() ? ped.ateBase : hoje(), ped.meses);
+  const ate = ped.teste ? somaDias(hoje(), 1) : ped.gratis && ped.ateGratis ? ped.ateGratis : ped.modo === 'mais' ? ped.ateBase : maisMeses(ped.ateBase && ped.ateBase > hoje() ? ped.ateBase : hoje(), ped.meses);
   const codigo = await emitirLicenca(env, ped.pid, ped.n, ate);
   const fim = { status: 'pago', codigo, ate, pagamento: String(pag.id), pagoEm: Date.now() };
   await caixa.guardar(fim);
