@@ -18,7 +18,7 @@ PAGAMENTO_ABERTO = "sim"
 #   ASSINATURA_ABERTA = "sim"  abre a renovação sozinha no cartão (assinatura do Mercado Pago) para todos. O painel de teste
 #   a enxerga antes e paga R$ 1,00 por mês. Abra depois do pagamento comum: é a parte que só se prova com a primeira cobrança de verdade.
 ASSINATURA_ABERTA = ""
-PID_TESTE = "XA4N4W9Y"
+PID_TESTE = "0DA6EFWV"
 
 [[durable_objects.bindings]]
 name = "COFRES"
