@@ -383,6 +383,8 @@ const VALOR_TESTE = 1;
 const pidTeste = env => { const p = String(env.PID_TESTE || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); return ehPid(p) ? p : ''; };
 const ehTeste = (env, pid) => !!pid && pid === pidTeste(env);
 const aberto = env => String(env.PAGAMENTO_ABERTO || '').trim().toLowerCase() === 'sim';
+/* Oferta do primeiro mês grátis (MES_GRATIS = "sim"): a pessoa paga só a liberação dos imóveis, ganha 1 mês de mensalidade e deixa o cartão na assinatura, que cobra depois. Só vale no plano mensal e precisa da assinatura aberta. */
+const mesGratis = env => String(env.MES_GRATIS || '').trim().toLowerCase() === 'sim';
 const pagamentoPara = (env, pid) => !!env.MP_ACCESS_TOKEN && (aberto(env) || ehTeste(env, pid));
 
 /* A renovação sozinha no cartão (assinatura do Mercado Pago) tem o seu próprio interruptor, ASSINATURA_ABERTA = "sim",
@@ -448,7 +450,9 @@ async function abrirPedido(req, env) {
 
   const atual = c.licenca ? await licencaVale(env, pid, c.licenca) : null;
   let n, valor, titulo;
-  if (modo === 'novo') { n = q; valor = reais(centavos(PRECO * q) + centavos(plano.valor)); titulo = `Chave: liberação de ${plural(q)} + ${plano.fala}`; }
+  const gratis = modo === 'novo' && c.gratis === true && c.plano === 'm' && mesGratis(env);
+  if (c.gratis === true && modo === 'novo' && !gratis) throw new Falha(409, 'O mês grátis não está disponível agora. Abra a tela de pagamento de novo.');
+  if (modo === 'novo') { n = q; valor = gratis ? reais(centavos(PRECO * q)) : reais(centavos(PRECO * q) + centavos(plano.valor)); titulo = gratis ? `Chave: liberação de ${plural(q)} + 1 mês grátis` : `Chave: liberação de ${plural(q)} + ${plano.fala}`; }
   else if (modo === 'mais') {
     if (!atual || !Number.isFinite(atual.n)) throw new Falha(409, 'Não achei a liberação atual deste painel. Chame no WhatsApp.');
     n = atual.n + q; valor = PRECO * q; titulo = `Chave: mais ${plural(q)} (de ${atual.n} para ${n})`;
@@ -474,8 +478,8 @@ async function abrirPedido(req, env) {
     metadata: { painel: pid, modo },
   });
   if (!pref || !pref.init_point) throw new Falha(502, 'O pagamento não abriu agora. Tente de novo em instantes.');
-  await instancia(env, `pedido:${id}`).guardar({ pid, modo, n, valor, meses: plano ? plano.meses : 0, ateBase: atual ? atual.ate : '', status: 'aberto', criado: Date.now(), url: pref.init_point, ...(teste ? { teste: true } : {}) });
-  return { pedido: id, url: pref.init_point, valor };
+  await instancia(env, `pedido:${id}`).guardar({ pid, modo, n, valor, meses: plano ? plano.meses : 0, ateBase: atual ? atual.ate : '', status: 'aberto', criado: Date.now(), url: pref.init_point, ...(teste ? { teste: true } : {}), ...(gratis ? { gratis: true } : {}) });
+  return { pedido: id, url: pref.init_point, valor, ...(gratis ? { gratis: true } : {}) };
 }
 
 /* um pagamento do Mercado Pago chegou (pelo aviso ou pela consulta): se está aprovado e bate com o pedido, assina a liberação */
@@ -572,7 +576,7 @@ async function rota(req, env) {
     // licpub: a parte pública da chave que assina as liberações. O painel só liga o pagamento automático se conhecer essa chave.
     // pagamento: vale para o painel que pergunta (?p=número). mp diz só se o token do Mercado Pago já está guardado.
     const pid = String(url.searchParams.get('p') || '').toUpperCase(), meu = ehPid(pid) ? pid : '';
-    return json(req, env, { ok: true, servidor: 'painel', versao: VERSAO, ia: !!env.ANTHROPIC_API_KEY, mp: !!env.MP_ACCESS_TOKEN, pagamento: pagamentoPara(env, meu), assinatura: assinaturaPara(env, meu), ...(env.MP_ACCESS_TOKEN && ehTeste(env, meu) ? { teste: true } : {}), licpub: await pubServidor(env) });
+    return json(req, env, { ok: true, servidor: 'painel', versao: VERSAO, ia: !!env.ANTHROPIC_API_KEY, mp: !!env.MP_ACCESS_TOKEN, pagamento: pagamentoPara(env, meu), assinatura: assinaturaPara(env, meu), gratis: !!env.MP_ACCESS_TOKEN && mesGratis(env) && pagamentoPara(env, meu) && assinaturaPara(env, meu) && !ehTeste(env, meu), ...(env.MP_ACCESS_TOKEN && ehTeste(env, meu) ? { teste: true } : {}), licpub: await pubServidor(env) });
   }
 
   if (p === '/pagar' && m === 'POST') {
