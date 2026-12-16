@@ -10,6 +10,12 @@ ORIGENS = "https://jgg190310-ops.github.io,https://painelchave.com.br,https://ww
 IA_LIMITE_DIA = "60"
 # Quantos resumos da IA cada conta pode pedir por dia.
 IA_LIMITE_CONTA = "12"
+# Pagamento automático (Mercado Pago). Precisa do secret MP_ACCESS_TOKEN. Com ele guardado:
+#   PAGAMENTO_ABERTO = "sim"  abre o pagamento automático para todos os painéis;
+#   PID_TESTE = número de um painel de teste (8 letras e números, sem o tracinho). Esse painel enxerga o pagamento mesmo
+#   com ele fechado, paga R$ 1,00 e fica liberado por 1 dia. Serve para conferir tudo com dinheiro de verdade antes de abrir.
+PAGAMENTO_ABERTO = ""
+PID_TESTE = "XA4N4W9Y"
 
 [[durable_objects.bindings]]
 name = "COFRES"

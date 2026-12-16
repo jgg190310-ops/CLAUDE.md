@@ -52,6 +52,19 @@ Pelo terminal, se preferir (precisa do Node 22): dentro de `painel/servidor/`, r
 Pronto. No painel: **Ajustes → Sua conta → Criar conta**. No outro aparelho, toque em
 **Já tenho conta** e entre com o mesmo e-mail e a mesma senha.
 
+## Pagamento automático (Mercado Pago)
+
+Com o secret `MP_ACCESS_TOKEN` guardado (o Access Token de **produção** da conta que recebe), o servidor abre a página de
+pagamento do Mercado Pago, confere o pagamento por conta própria e assina o código de liberação. Dois interruptores no
+`wrangler.toml` decidem quem enxerga isso:
+
+- `PID_TESTE`: o número de um painel de teste. Com o pagamento fechado, só ele paga: R$ 1,00, liberado por 1 dia. É o
+  teste com dinheiro de verdade antes de abrir.
+- `PAGAMENTO_ABERTO = "sim"`: abre para todos os painéis.
+
+O `/ping` mostra `mp: true` quando o token está guardado e `pagamento: true` quando está aberto (ou para o painel de teste,
+com `/ping?p=NÚMERO`).
+
 ## Bom saber
 
 - **Quanto custa:** a Cloudflare é grátis neste tamanho. Cada resumo da IA custa até uns

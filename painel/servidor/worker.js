@@ -32,6 +32,7 @@
  *   POST   /pagar                    { pid, modo, q, plano, licenca, volta }  →  { pedido, url, valor }
  *   POST   /mp/aviso                 aviso do Mercado Pago (webhook)
  *   GET    /liberacao?pedido=ID      →  { situacao: 'aberto' | 'recusado' | 'pago', codigo }
+ *   GET    /ping?p=NÚMERO-DO-PAINEL  →  { ..., mp, pagamento, teste }: se o pagamento automático vale para aquele painel
  *
  * Variáveis (wrangler.toml): ORIGENS, IA_LIMITE_DIA, IA_LIMITE_CONTA.
  * Secrets: ANTHROPIC_API_KEY, MP_ACCESS_TOKEN.
@@ -195,6 +196,7 @@ export class Cofre extends DurableObject {
 
 const instancia = (env, nome) => env.COFRES.get(env.COFRES.idFromName(nome));
 const MUITAS = 'Muitas tentativas com a senha errada. Espere 15 minutos e tente de novo.';
+const DESLIGADO = 'O pagamento automático ainda não foi ligado neste servidor.';
 const NAO_CONFERE = 'O código ou a senha desta conta não confere.';
 
 /* ---------- respostas ---------- */
@@ -361,6 +363,16 @@ const ehPid = s => typeof s === 'string' && s.length === 8 && [...s].every(c => 
 const ehPedido = s => /^[A-Za-z0-9_-]{24,64}$/.test(s || '');
 const plural = n => `${n} ${n === 1 ? 'imóvel' : 'imóveis'}`;
 
+/* O pagamento automático tem duas travas além do token do Mercado Pago (secret MP_ACCESS_TOKEN), as duas no wrangler.toml:
+   PAGAMENTO_ABERTO = "sim" abre para todos os painéis. Antes disso, só o painel de teste (PID_TESTE) enxerga o pagamento:
+   ele paga R$ 1,00 e recebe uma liberação de 1 imóvel por 1 dia. É o que deixa conferir o caminho inteiro com dinheiro
+   de verdade (página de pagamento, aviso, consulta e código assinado) antes de qualquer cliente passar por ele. */
+const VALOR_TESTE = 1;
+const pidTeste = env => { const p = String(env.PID_TESTE || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); return ehPid(p) ? p : ''; };
+const ehTeste = (env, pid) => !!pid && pid === pidTeste(env);
+const aberto = env => String(env.PAGAMENTO_ABERTO || '').trim().toLowerCase() === 'sim';
+const pagamentoPara = (env, pid) => !!env.MP_ACCESS_TOKEN && (aberto(env) || ehTeste(env, pid));
+
 let pubCache = null; // a parte pública não muda: uma consulta por instância do worker
 async function pubServidor(env) { return (pubCache ||= await instancia(env, 'licencas').pubLic()); }
 
@@ -405,6 +417,7 @@ async function mercadoPago(env, metodo, caminho, corpo) {
 async function abrirPedido(req, env) {
   const c = await corpoJSON(req, 4096), pid = String(c.pid || '').toUpperCase(), modo = String(c.modo || '');
   if (!ehPid(pid)) throw new Falha(400, 'Número do painel inválido.');
+  if (!pagamentoPara(env, pid)) throw new Falha(503, DESLIGADO);
   if (!['novo', 'mais', 'renovar'].includes(modo)) throw new Falha(400, 'Pedido em formato errado.');
   const q = modo === 'renovar' ? 0 : Math.floor(Number(c.q)), plano = modo === 'mais' ? null : PLANOS[c.plano];
   if (modo !== 'renovar' && !(q >= 1 && q <= 200)) throw new Falha(400, 'Quantidade de imóveis inválida.');
@@ -424,13 +437,16 @@ async function abrirPedido(req, env) {
     n = atual.n; valor = plano.valor; titulo = `Chave: mensalidade, ${plano.fala}`;
   }
   if (!(n <= 255)) throw new Falha(400, 'Acima de 255 imóveis a liberação é feita pelo WhatsApp.');
+  const teste = ehTeste(env, pid); // o painel de teste paga R$ 1,00, seja qual for o pedido, e fica liberado para 1 imóvel por 1 dia
+  if (teste) { n = 1; valor = VALOR_TESTE; titulo = 'Chave: pagamento de teste'; }
   if (!(await instancia(env, 'geral').contar(`pagar:${hoje()}`, 3000)) || !(await instancia(env, `painel:${pid}`).contar(`pagar:${hoje()}`, 40))) throw new Falha(429, 'Muitos pedidos de pagamento hoje. Tente de novo mais tarde ou chame no WhatsApp.');
 
   const id = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/\+/g, '-').replace(/\//g, '_');
   const pref = await mercadoPago(env, 'POST', '/checkout/preferences', {
     items: [{ id: `chave-${modo}`, title: titulo, quantity: 1, currency_id: 'BRL', unit_price: valor }],
     external_reference: id,
-    back_urls: { success: `${volta}#pago=${id}`, pending: `${volta}#pago=${id}`, failure: `${volta}#pago=${id}` },
+    // o Mercado Pago junta os dados dele ao endereço de volta (payment_id, status, external_reference...), então o pedido vai como parâmetro, e não depois do "#"
+    back_urls: { success: `${volta}?pago=${id}`, pending: `${volta}?pago=${id}`, failure: `${volta}?pago=${id}` },
     auto_return: 'approved',
     notification_url: `${new URL(req.url).origin}/mp/aviso`,
     payment_methods: { excluded_payment_types: [{ id: 'ticket' }], installments: 12 },
@@ -438,7 +454,7 @@ async function abrirPedido(req, env) {
     metadata: { painel: pid, modo },
   });
   if (!pref || !pref.init_point) throw new Falha(502, 'O pagamento não abriu agora. Tente de novo em instantes.');
-  await instancia(env, `pedido:${id}`).guardar({ pid, modo, n, valor, meses: plano ? plano.meses : 0, ateBase: atual ? atual.ate : '', status: 'aberto', criado: Date.now(), url: pref.init_point });
+  await instancia(env, `pedido:${id}`).guardar({ pid, modo, n, valor, meses: plano ? plano.meses : 0, ateBase: atual ? atual.ate : '', status: 'aberto', criado: Date.now(), url: pref.init_point, ...(teste ? { teste: true } : {}) });
   return { pedido: id, url: pref.init_point, valor };
 }
 
@@ -455,7 +471,7 @@ async function fecharPedido(env, pag) {
   }
   if (pag.currency_id !== 'BRL' || centavos(pag.transaction_amount) !== centavos(ped.valor)) { console.error('pagamento com valor diferente do pedido', id, pag.transaction_amount, ped.valor); return ped; }
   // a mensalidade conta a partir do dia do pagamento; quem renova antes de vencer soma a partir do fim do período atual
-  const ate = ped.modo === 'mais' ? ped.ateBase : maisMeses(ped.ateBase && ped.ateBase > hoje() ? ped.ateBase : hoje(), ped.meses);
+  const ate = ped.teste ? somaDias(hoje(), 1) : ped.modo === 'mais' ? ped.ateBase : maisMeses(ped.ateBase && ped.ateBase > hoje() ? ped.ateBase : hoje(), ped.meses);
   const codigo = await emitirLicenca(env, ped.pid, ped.n, ate);
   const fim = { status: 'pago', codigo, ate, pagamento: String(pag.id), pagoEm: Date.now() };
   await caixa.guardar(fim);
@@ -470,11 +486,13 @@ async function rota(req, env) {
 
   if (p === '/ping' || p === '/') {
     // licpub: a parte pública da chave que assina as liberações. O painel só liga o pagamento automático se conhecer essa chave.
-    return json(req, env, { ok: true, servidor: 'painel', versao: VERSAO, ia: !!env.ANTHROPIC_API_KEY, pagamento: !!env.MP_ACCESS_TOKEN, licpub: await pubServidor(env) });
+    // pagamento: vale para o painel que pergunta (?p=número). mp diz só se o token do Mercado Pago já está guardado.
+    const pid = String(url.searchParams.get('p') || '').toUpperCase(), meu = ehPid(pid) ? pid : '';
+    return json(req, env, { ok: true, servidor: 'painel', versao: VERSAO, ia: !!env.ANTHROPIC_API_KEY, mp: !!env.MP_ACCESS_TOKEN, pagamento: pagamentoPara(env, meu), ...(env.MP_ACCESS_TOKEN && ehTeste(env, meu) ? { teste: true } : {}), licpub: await pubServidor(env) });
   }
 
   if (p === '/pagar' && m === 'POST') {
-    if (!env.MP_ACCESS_TOKEN) throw new Falha(503, 'O pagamento automático ainda não foi ligado neste servidor.');
+    if (!env.MP_ACCESS_TOKEN) throw new Falha(503, DESLIGADO);
     return json(req, env, await abrirPedido(req, env));
   }
 
