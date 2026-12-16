@@ -65,6 +65,15 @@ pagamento do Mercado Pago, confere o pagamento por conta própria e assina o có
 O `/ping` mostra `mp: true` quando o token está guardado e `pagamento: true` quando está aberto (ou para o painel de teste,
 com `/ping?p=NÚMERO`).
 
+### Renovar sozinho no cartão
+
+Quem pagou um período pode ligar, em Ajustes, a renovação automática: o servidor cria uma assinatura do Mercado Pago só daquele
+painel, com carência até o fim do período já pago. A cada cobrança aprovada, o servidor soma o período e assina um código novo, e
+o painel aplica sozinho ao abrir. Não depende de aviso (webhook) do Mercado Pago: quem pergunta faz o servidor conferir lá, e só
+conta pagamento aprovado, em reais e com o valor do plano. Tem interruptor próprio, `ASSINATURA_ABERTA = "sim"`, para abrir
+depois do pagamento comum; o painel de teste (`PID_TESTE`) a enxerga antes e paga R$ 1,00 por mês. Quem cancela, cancela pelo app do
+Mercado Pago: o painel segue liberado até o fim do período pago.
+
 ## Bom saber
 
 - **Quanto custa:** a Cloudflare é grátis neste tamanho. Cada resumo da IA custa até uns

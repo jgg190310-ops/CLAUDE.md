@@ -32,7 +32,9 @@
  *   POST   /pagar                    { pid, modo, q, plano, licenca, volta }  →  { pedido, url, valor }
  *   POST   /mp/aviso                 aviso do Mercado Pago (webhook)
  *   GET    /liberacao?pedido=ID      →  { situacao: 'aberto' | 'recusado' | 'pago', codigo }
- *   GET    /ping?p=NÚMERO-DO-PAINEL  →  { ..., mp, pagamento, teste }: se o pagamento automático vale para aquele painel
+ *   GET    /ping?p=NÚMERO-DO-PAINEL  →  { ..., mp, pagamento, assinatura, teste }: se o pagamento automático vale para aquele painel
+ *   POST   /assinar                  { pid, plano, licenca, volta }  →  { assinatura, url }: renovação sozinha no cartão
+ *   GET    /assinatura?id=ID         →  { situacao: 'aberta' | 'ativa' | 'pausada' | 'cancelada', proxima, ate, codigo }
  *
  * Variáveis (wrangler.toml): ORIGENS, IA_LIMITE_DIA, IA_LIMITE_CONTA.
  * Secrets: ANTHROPIC_API_KEY, MP_ACCESS_TOKEN.
@@ -161,6 +163,16 @@ export class Cofre extends DurableObject {
 
   /* pagamento automático: um pedido (ou um painel) guarda poucos campos soltos */
   async guardar(campos) { await this.ctx.storage.put(campos); return true; }
+  /* uma cobrança aprovada da assinatura soma um período ao fim da mensalidade, e só uma vez por cobrança. Tudo numa chamada só,
+     para duas conferências ao mesmo tempo nunca contarem a mesma cobrança duas vezes. */
+  async somarPeriodo(idPag, meses, dia) {
+    const ja = (await this.ctx.storage.get('aplicados')) || [];
+    if (ja.includes(idPag)) return null;
+    const ate = (await this.ctx.storage.get('ate')) || dia;
+    const novo = maisMeses(ate > dia ? ate : dia, meses);
+    await this.ctx.storage.put({ aplicados: [...ja, idPag].slice(-120), ate: novo });
+    return novo;
+  }
   async campos() { return Object.fromEntries(await this.ctx.storage.list({ limit: 40 })); }
 
   /* A chave que assina as liberações nasce aqui, na primeira vez, e nunca sai: quem chama recebe só a assinatura
@@ -373,6 +385,15 @@ const ehTeste = (env, pid) => !!pid && pid === pidTeste(env);
 const aberto = env => String(env.PAGAMENTO_ABERTO || '').trim().toLowerCase() === 'sim';
 const pagamentoPara = (env, pid) => !!env.MP_ACCESS_TOKEN && (aberto(env) || ehTeste(env, pid));
 
+/* A renovação sozinha no cartão (assinatura do Mercado Pago) tem o seu próprio interruptor, ASSINATURA_ABERTA = "sim",
+   para ser aberta só depois do pagamento comum. O painel de teste a enxerga antes e paga R$ 1,00 por mês. */
+const assinaturaPara = (env, pid) => !!env.MP_ACCESS_TOKEN && (String(env.ASSINATURA_ABERTA || '').trim().toLowerCase() === 'sim' || ehTeste(env, pid));
+const novoId = () => b64(crypto.getRandomValues(new Uint8Array(24))).replace(/\+/g, '-').replace(/\//g, '_');
+function voltaDe(env, v) { // o endereço de volta tem de ser o de um painel nosso
+  try { const u = new URL(String(v || '')); if (String(env.ORIGENS || '').split(',').map(x => x.trim()).includes(u.origin)) return u.origin + u.pathname; } catch (e) { /* devolve vazio */ }
+  return '';
+}
+
 let pubCache = null; // a parte pública não muda: uma consulta por instância do worker
 async function pubServidor(env) { return (pubCache ||= await instancia(env, 'licencas').pubLic()); }
 
@@ -422,8 +443,7 @@ async function abrirPedido(req, env) {
   const q = modo === 'renovar' ? 0 : Math.floor(Number(c.q)), plano = modo === 'mais' ? null : PLANOS[c.plano];
   if (modo !== 'renovar' && !(q >= 1 && q <= 200)) throw new Falha(400, 'Quantidade de imóveis inválida.');
   if (modo !== 'mais' && !plano) throw new Falha(400, 'Plano inválido.');
-  let volta = '';
-  try { const u = new URL(String(c.volta || '')); if (String(env.ORIGENS || '').split(',').map(s => s.trim()).includes(u.origin)) volta = u.origin + u.pathname; } catch (e) { /* cai no erro abaixo */ }
+  const volta = voltaDe(env, c.volta);
   if (!volta) throw new Falha(400, 'Endereço de volta inválido.');
 
   const atual = c.licenca ? await licencaVale(env, pid, c.licenca) : null;
@@ -441,7 +461,7 @@ async function abrirPedido(req, env) {
   if (teste) { n = 1; valor = VALOR_TESTE; titulo = 'Chave: pagamento de teste'; }
   if (!(await instancia(env, 'geral').contar(`pagar:${hoje()}`, 3000)) || !(await instancia(env, `painel:${pid}`).contar(`pagar:${hoje()}`, 40))) throw new Falha(429, 'Muitos pedidos de pagamento hoje. Tente de novo mais tarde ou chame no WhatsApp.');
 
-  const id = b64(crypto.getRandomValues(new Uint8Array(24))).replace(/\+/g, '-').replace(/\//g, '_');
+  const id = novoId();
   const pref = await mercadoPago(env, 'POST', '/checkout/preferences', {
     items: [{ id: `chave-${modo}`, title: titulo, quantity: 1, currency_id: 'BRL', unit_price: valor }],
     external_reference: id,
@@ -479,6 +499,70 @@ async function fecharPedido(env, pag) {
   return { ...ped, ...fim };
 }
 
+/* ---------- renovação sozinha no cartão ----------
+   A pessoa já pagou um período (pelo pagamento comum). Aqui nasce uma assinatura do Mercado Pago só dela: um plano por pedido,
+   com carência até o fim desse período, então a primeira cobrança cai quando o período acaba. Cada cobrança aprovada soma o
+   período do plano e assina um código novo. Nada depende de aviso do Mercado Pago: quem pergunta (o painel, ao abrir) faz o
+   servidor conferir lá, e o que vale é o pagamento consultado com o token do vendedor (aprovado, em reais, com o valor do plano). */
+async function abrirAssinatura(req, env) {
+  const c = await corpoJSON(req, 4096), pid = String(c.pid || '').toUpperCase();
+  if (!ehPid(pid)) throw new Falha(400, 'Número do painel inválido.');
+  if (!assinaturaPara(env, pid)) throw new Falha(503, DESLIGADO);
+  const plano = PLANOS[c.plano];
+  if (!plano) throw new Falha(400, 'Plano inválido.');
+  const volta = voltaDe(env, c.volta);
+  if (!volta) throw new Falha(400, 'Endereço de volta inválido.');
+  const atual = c.licenca ? await licencaVale(env, pid, c.licenca) : null;
+  if (!atual || !atual.ate || !Number.isFinite(atual.n)) throw new Falha(409, 'Não achei a mensalidade atual deste painel. Chame no WhatsApp.');
+  if (!(await instancia(env, 'geral').contar(`assinar:${hoje()}`, 1000)) || !(await instancia(env, `painel:${pid}`).contar(`assinar:${hoje()}`, 10))) throw new Falha(429, 'Muitos pedidos hoje. Tente de novo mais tarde ou chame no WhatsApp.');
+  const teste = ehTeste(env, pid), valor = teste ? VALOR_TESTE : plano.valor, meses = teste ? 1 : plano.meses;
+  const dias = Math.min(400, Math.max(0, diasEntre(atual.ate, hoje()))); // a carência vai até o fim do período já pago
+  const id = novoId();
+  const mp = await mercadoPago(env, 'POST', '/preapproval_plan', {
+    reason: teste ? 'Chave: mensalidade (teste)' : `Chave: mensalidade, ${plano.fala}`,
+    auto_recurring: { frequency: meses, frequency_type: 'months', transaction_amount: valor, currency_id: 'BRL', ...(dias > 0 ? { free_trial: { frequency: dias, frequency_type: 'days' } } : {}) },
+    back_url: volta,
+  });
+  if (!mp || !mp.id || !/^https?:\/\//.test(mp.init_point || '')) throw new Falha(502, 'O pagamento não abriu agora. Tente de novo em instantes.');
+  await instancia(env, `assinatura:${id}`).guardar({ pid, plano: c.plano, valor, meses, n: atual.n, ate: atual.ate, codigoAte: atual.ate, mpPlano: String(mp.id), url: mp.init_point, status: 'aberta', criado: Date.now(), ...(teste ? { teste: true } : {}) });
+  return { assinatura: id, url: mp.init_point, valor, meses, dias, ate: atual.ate };
+}
+
+/* pergunta ao Mercado Pago como está a assinatura e soma cada cobrança aprovada que ainda não foi contada */
+async function conferirAssinatura(env, id, a) {
+  const caixa = instancia(env, `assinatura:${id}`);
+  let subId = a.mpAssinatura;
+  if (!subId) { // a pessoa pode ter fechado a página antes de voltar: acha pelo plano, que é só deste pedido
+    const r = await mercadoPago(env, 'GET', `/preapproval/search?preapproval_plan_id=${encodeURIComponent(a.mpPlano)}`);
+    const achada = ((r && r.results) || []).find(x => x && x.id && String(x.preapproval_plan_id || a.mpPlano) === a.mpPlano);
+    if (!achada) return a;
+    subId = String(achada.id);
+    await caixa.guardar({ mpAssinatura: subId });
+  }
+  const sub = await mercadoPago(env, 'GET', `/preapproval/${encodeURIComponent(subId)}`);
+  const status = { authorized: 'ativa', paused: 'pausada', cancelled: 'cancelada', pending: 'aberta' }[sub && sub.status] || a.status;
+  const proxima = String((sub && sub.next_payment_date) || '').slice(0, 10);
+  const cs = await mercadoPago(env, 'GET', `/authorized_payments/search?preapproval_id=${encodeURIComponent(subId)}`);
+  const cobrancas = ((cs && cs.results) || []).filter(x => x && x.payment && x.payment.id).sort((x, y) => String(x.date_created || '').localeCompare(String(y.date_created || '')));
+  for (const cob of cobrancas) {
+    const idPag = String(cob.payment.id);
+    if ((a.aplicados || []).includes(idPag)) continue;
+    const pag = await mercadoPago(env, 'GET', `/v1/payments/${encodeURIComponent(idPag)}`);
+    if (!pag || pag.status !== 'approved' || pag.currency_id !== 'BRL' || centavos(pag.transaction_amount) !== centavos(a.valor)) continue; // recusada, devolvida ou de outro valor: não conta
+    const dia = String(pag.date_approved || pag.date_created || '').slice(0, 10);
+    await caixa.somarPeriodo(idPag, a.meses, /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : hoje());
+  }
+  let atual = await caixa.campos();
+  if (atual.ate && atual.ate !== atual.codigoAte) { // há período novo sem código: assina agora (se falhar, a próxima conferência tenta de novo)
+    const painel = await instancia(env, `painel:${a.pid}`).campos(), n = Math.max(a.n, Number(painel.n) || 0);
+    const codigo = await emitirLicenca(env, a.pid, n, atual.ate);
+    await caixa.guardar({ codigo, codigoAte: atual.ate });
+    await instancia(env, `painel:${a.pid}`).guardar({ codigo, n, ate: atual.ate, em: Date.now() });
+  }
+  await caixa.guardar({ status, proxima });
+  return caixa.campos();
+}
+
 /* ---------- rotas ---------- */
 async function rota(req, env) {
   const url = new URL(req.url), p = url.pathname.replace(/\/+$/, '') || '/', m = req.method;
@@ -488,12 +572,32 @@ async function rota(req, env) {
     // licpub: a parte pública da chave que assina as liberações. O painel só liga o pagamento automático se conhecer essa chave.
     // pagamento: vale para o painel que pergunta (?p=número). mp diz só se o token do Mercado Pago já está guardado.
     const pid = String(url.searchParams.get('p') || '').toUpperCase(), meu = ehPid(pid) ? pid : '';
-    return json(req, env, { ok: true, servidor: 'painel', versao: VERSAO, ia: !!env.ANTHROPIC_API_KEY, mp: !!env.MP_ACCESS_TOKEN, pagamento: pagamentoPara(env, meu), ...(env.MP_ACCESS_TOKEN && ehTeste(env, meu) ? { teste: true } : {}), licpub: await pubServidor(env) });
+    return json(req, env, { ok: true, servidor: 'painel', versao: VERSAO, ia: !!env.ANTHROPIC_API_KEY, mp: !!env.MP_ACCESS_TOKEN, pagamento: pagamentoPara(env, meu), assinatura: assinaturaPara(env, meu), ...(env.MP_ACCESS_TOKEN && ehTeste(env, meu) ? { teste: true } : {}), licpub: await pubServidor(env) });
   }
 
   if (p === '/pagar' && m === 'POST') {
     if (!env.MP_ACCESS_TOKEN) throw new Falha(503, DESLIGADO);
     return json(req, env, await abrirPedido(req, env));
+  }
+
+  if (p === '/assinar' && m === 'POST') {
+    if (!env.MP_ACCESS_TOKEN) throw new Falha(503, DESLIGADO);
+    return json(req, env, await abrirAssinatura(req, env));
+  }
+
+  if (p === '/assinatura' && m === 'GET') {
+    const id = url.searchParams.get('id');
+    if (!ehPedido(id)) throw new Falha(400, 'Pedido inválido.');
+    const caixa = instancia(env, `assinatura:${id}`);
+    let a = await caixa.campos();
+    if (!a.pid) throw new Falha(404, 'Assinatura não encontrada.');
+    // enquanto a pessoa termina de assinar, olha de pouco em pouco; depois, de vez em quando (cada pergunta custa uma ida ao Mercado Pago)
+    const espera = Number(env.ASSINATURA_ESPERA) || 90000; // em milissegundos; o teste local usa menos
+    if (env.MP_ACCESS_TOKEN && Date.now() - (a.buscado || 0) > (a.status === 'aberta' ? Math.min(8000, espera) : espera)) {
+      await caixa.guardar({ buscado: Date.now() });
+      try { a = await conferirAssinatura(env, id, a); } catch (e) { /* tenta de novo na próxima pergunta */ }
+    }
+    return json(req, env, { situacao: a.status, plano: a.plano, valor: a.valor, meses: a.meses, proxima: a.proxima || '', ate: a.codigoAte || a.ate, codigo: a.codigo || '', url: a.status === 'aberta' ? a.url : '' });
   }
 
   // O aviso do Mercado Pago só diz "olhe o pagamento tal": o que vale é a consulta feita aqui, com o token do vendedor.
