@@ -516,7 +516,14 @@ async function abrirAssinatura(req, env) {
   if (!plano) throw new Falha(400, 'Plano inválido.');
   const volta = voltaDe(env, c.volta);
   if (!volta) throw new Falha(400, 'Endereço de volta inválido.');
-  const atual = c.licenca ? await licencaVale(env, pid, c.licenca) : null;
+  // com o mês grátis, o cartão vem antes da liberação: a assinatura nasce do pedido já pago e só ela solta o código
+  let atual, pedidoGratis = '';
+  if (ehPedido(c.pedido)) {
+    const ped = await instancia(env, `pedido:${c.pedido}`).campos();
+    if (ped.pid !== pid || ped.status !== 'pago' || !ped.gratis || ped.cartaoOk) throw new Falha(409, 'Não achei esse pagamento. Chame no WhatsApp.');
+    if (c.plano !== 'm') throw new Falha(400, 'O mês grátis é do plano mensal.');
+    atual = { ate: ped.ate, n: ped.n }; pedidoGratis = c.pedido;
+  } else atual = c.licenca ? await licencaVale(env, pid, c.licenca) : null;
   if (!atual || !atual.ate || !Number.isFinite(atual.n)) throw new Falha(409, 'Não achei a mensalidade atual deste painel. Chame no WhatsApp.');
   if (!(await instancia(env, 'geral').contar(`assinar:${hoje()}`, 1000)) || !(await instancia(env, `painel:${pid}`).contar(`assinar:${hoje()}`, 10))) throw new Falha(429, 'Muitos pedidos hoje. Tente de novo mais tarde ou chame no WhatsApp.');
   const teste = ehTeste(env, pid), valor = teste ? VALOR_TESTE : plano.valor, meses = teste ? 1 : plano.meses;
@@ -528,7 +535,7 @@ async function abrirAssinatura(req, env) {
     back_url: volta,
   });
   if (!mp || !mp.id || !/^https?:\/\//.test(mp.init_point || '')) throw new Falha(502, 'O pagamento não abriu agora. Tente de novo em instantes.');
-  await instancia(env, `assinatura:${id}`).guardar({ pid, plano: c.plano, valor, meses, n: atual.n, ate: atual.ate, codigoAte: atual.ate, mpPlano: String(mp.id), url: mp.init_point, status: 'aberta', criado: Date.now(), ...(teste ? { teste: true } : {}) });
+  await instancia(env, `assinatura:${id}`).guardar({ pid, plano: c.plano, valor, meses, n: atual.n, ate: atual.ate, codigoAte: atual.ate, mpPlano: String(mp.id), url: mp.init_point, status: 'aberta', criado: Date.now(), ...(pedidoGratis ? { pedido: pedidoGratis } : {}), ...(teste ? { teste: true } : {}) });
   return { assinatura: id, url: mp.init_point, valor, meses, dias, ate: atual.ate };
 }
 
@@ -563,6 +570,7 @@ async function conferirAssinatura(env, id, a) {
     await caixa.guardar({ codigo, codigoAte: atual.ate });
     await instancia(env, `painel:${a.pid}`).guardar({ codigo, n, ate: atual.ate, em: Date.now() });
   }
+  if (a.pedido && status === 'ativa') await instancia(env, `pedido:${a.pedido}`).guardar({ cartaoOk: true }); // o cartão ficou na assinatura: agora o código pode sair
   await caixa.guardar({ status, proxima });
   return caixa.campos();
 }
@@ -632,6 +640,7 @@ async function rota(req, env) {
         if (ped.status !== 'pago') ped = await caixa.campos();
       } catch (e) { /* tenta de novo na próxima consulta */ }
     }
+    if (ped.status === 'pago' && ped.gratis && !ped.cartaoOk) return json(req, env, { situacao: 'pago', cartao: true, ate: ped.ate }); // pago, mas o código só sai com o cartão cadastrado
     return json(req, env, ped.status === 'pago' ? { situacao: 'pago', codigo: ped.codigo } : { situacao: ped.recusado ? 'recusado' : 'aberto', url: ped.url, valor: ped.valor });
   }
 
