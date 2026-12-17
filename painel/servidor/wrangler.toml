@@ -17,10 +17,10 @@ IA_LIMITE_CONTA = "12"
 PAGAMENTO_ABERTO = "sim"
 #   ASSINATURA_ABERTA = "sim"  abre a renovação sozinha no cartão (assinatura do Mercado Pago) para todos. O painel de teste
 #   a enxerga antes e paga R$ 1,00 por mês. Abra depois do pagamento comum: é a parte que só se prova com a primeira cobrança de verdade.
-ASSINATURA_ABERTA = ""
+ASSINATURA_ABERTA = "sim"
 #   MES_GRATIS = "sim"  oferece o primeiro mês grátis: a pessoa paga só a liberação (R$ 150 por imóvel) e deixa o cartão na
 #   assinatura, que cobra a mensalidade depois. Só liga com ASSINATURA_ABERTA = "sim" já provada com uma cobrança de verdade.
-MES_GRATIS = ""
+MES_GRATIS = "sim"
 PROMO_ATE = "2026-12-31"
 PID_TESTE = "0DA6EFWV"
 
