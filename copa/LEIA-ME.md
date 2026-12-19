@@ -32,33 +32,42 @@ Premier League, Ligue 1, Liga Saudita, Liga Portugal, Serie A italiana e Bundesl
 
 Para trocar de time basta mandar o presente do outro, ou digitar o nome ("sou vasco").
 
-## Como abrir
+## Passo a passo (Windows, com o TikTok LIVE Studio)
 
-Precisa de um computador (é nele que rodam o TikTok LIVE Studio ou o OBS) com o
-[Node.js](https://nodejs.org) instalado (versão LTS, 20 ou mais nova).
+**Uma vez só**
+1. Instale o [Node.js](https://nodejs.org) (versão LTS). No site, use o botão **Instalador Windows (.msi)**.
+2. Baixe o ZIP do projeto e **extraia** (botão direito → Extrair tudo). Não rode nada de dentro do ZIP fechado.
+3. Instale o **TikTok LIVE Studio** em tiktok.com/studio/download e entre com a sua conta. A conta precisa ter acesso liberado pelo TikTok.
 
-**Windows:** dê dois cliques em `iniciar.bat`. Na primeira vez ele instala o que
-falta (um minuto) e abre o painel no navegador.
+**Ligar a copa (toda vez)**
+4. Abra o `cmd` (tecla Windows, digite `cmd`, Enter) e entre na pasta `copa\servidor` do projeto extraído, por exemplo:
+   `cd /d "%USERPROFILE%\Downloads\CLAUDE.md-claude-optimistic-maxwell-jse05f\copa\servidor"`
+5. Na primeira vez rode `npm install` e espere terminar.
+6. Rode `node servidor.js`. Quando aparecer **COPA DAS TORCIDAS no ar**, deixe a janela aberta.
+   (Ou dê dois cliques em `iniciar.bat`, na pasta `copa`. Se o Windows bloquear, use os comandos acima.)
 
-**Mac ou Linux:** no terminal, dentro desta pasta, rode `./iniciar.sh`
-(ou `cd servidor && npm install && npm start`).
+**Colocar o placar no LIVE Studio**
+O LIVE Studio não aceita `localhost` como link, então o placar entra por **captura de janela**:
+7. No Chrome, abra `http://localhost:3000/` e deixe a janela estreita e alta (em pé), ou aperte F11.
+8. No LIVE Studio: **Adicionar fonte → Captura de janela →** escolha a janela do Chrome com o placar → **Adicionar**.
+9. Esconda a câmera (ícone de olho) se não for usar. Selecione a fonte do Chrome e use o ícone de **cortar** para tirar a barra do navegador; depois arraste os cantos para o placar preencher a tela.
+10. **Não minimize** a janela do Chrome com o placar durante a live.
 
-Fica assim:
+**Entrar ao vivo**
+11. Clique em **Iniciar LIVE** no LIVE Studio.
+12. Abra `http://localhost:3000/painel`, escreva o seu @ em **Conectar à sua live**, clique em **Conectar** e, quando aparecer "Conectado", em **Começar copa**.
+13. Antes de entrar ao vivo, se tiver usado a torcida de mentira, desligue-a e clique em **Encerrar copa**.
+
+Painel e placar:
 
 | O quê | Endereço |
 | --- | --- |
 | Painel de controle | http://localhost:3000/painel |
-| Placar para a live | http://localhost:3000/ |
+| Placar | http://localhost:3000/ |
 
-Deixe a janela preta do servidor aberta durante a live.
+Deixe a janela preta do servidor aberta durante a live. Para controlar o painel pelo celular, abra o servidor com `node servidor.js --rede` e use o endereço que aparece na janela.
 
-## Como colocar na live
-
-1. No TikTok LIVE Studio (ou no OBS), adicione uma fonte de **link / navegador**.
-2. Endereço: `http://localhost:3000/` · tamanho **1080 × 1920**.
-3. O placar ocupa a tela toda, com o ranking de doadores embaixo dos jogos.
-4. No painel, escreva o seu @ e clique em **Conectar** (precisa estar ao vivo).
-5. Clique em **Começar copa**.
+Em macOS ou Linux, use `./iniciar.sh` na pasta `copa`.
 
 ## O painel
 
