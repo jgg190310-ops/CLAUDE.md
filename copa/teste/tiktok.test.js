@@ -77,3 +77,9 @@ test('lista de presentes da sala: aceita o formato do TikTok e descarta o que ve
   ]);
   assert.deepEqual(presentesDaSala(null), []);
 });
+
+test('figura com endereço http é aceita e sobe para https', () => {
+  const { ler } = criarLeitorDePresentes();
+  const p = ler({ user: quem, giftId: '9', repeatCount: 1, repeatEnd: 1, gift: { name: 'Rose', diamondCount: 1, type: 2, image: { urlList: ['http://cdn.exemplo/rose.webp'] } } });
+  assert.equal(p.icone, 'https://cdn.exemplo/rose.webp');
+});

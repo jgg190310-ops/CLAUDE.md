@@ -161,7 +161,11 @@ function criarMotor(opc) {
   function timeDoPresente(p) {
     if (!m.copa || !m.copa.presentes) return null;
     const id = p.id != null && p.id !== '' ? String(p.id) : '';
-    if (id && indice2.id.has(id)) return indice2.id.get(id);
+    if (id && indice2.id.has(id)) {
+      const t = indice2.id.get(id), alvo = m.copa.presentes[t];
+      if (p.icone && alvo && !alvo.icone && /^https:\/\//.test(String(p.icone))) alvo.icone = String(p.icone).slice(0, 500);
+      return t;
+    }
     const k = limpar(p.nome);
     if (!k) return null;
     const moedas = Number(p.moedas) || 0;

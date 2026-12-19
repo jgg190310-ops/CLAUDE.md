@@ -188,8 +188,13 @@ function recado(ws, bruto) {
 /* ---------- TikTok ---------- */
 const leitor = criarLeitorDePresentes();
 setInterval(leitor.faxina, 30000);
+const presentesVistos = new Set();
 function presenteTikTok(d) {
   const p = leitor.ler(d);
+  if (p && !presentesVistos.has(p.id + p.nome)) { // uma linha por presente diferente, para saber o que o TikTok manda
+    presentesVistos.add(p.id + p.nome);
+    log(`Presente recebido: ${p.nome} (número ${p.id || '?'}, ${p.moedas} moedas, ${p.icone ? 'com figura' : 'SEM figura'})`);
+  }
   if (p) motor.presente(p.u, { qtd: p.qtd, moedas: p.moedas, nome: p.nome, id: p.id, icone: p.icone });
 }
 
@@ -255,7 +260,11 @@ async function ligarTikTok() {
     tk.msg = `Conectado à live de @${tk.usuario}` + (sala && sala.roomId ? ` (sala ${sala.roomId})` : '');
     log(tk.msg);
     // a lista de presentes desta live: é dela que saem os presentes dos times, já com as figuras
-    const lista = presentesDaSala((sala && sala.availableGifts) || con.availableGifts);
+    let lista = presentesDaSala((sala && sala.availableGifts) || con.availableGifts);
+    if (!lista.length) { // o TikTok não mandou na conexão: pede de novo
+      try { lista = presentesDaSala(await con.fetchAvailableGifts()); }
+      catch (e) { log('Lista de presentes da live indisponível:', String((e && e.message) || e).split('\n')[0].slice(0, 160)); }
+    }
     tk.presentes = lista.length;
     if (lista.length) { motor.comando('presentesDaLive', { lista }); log(`Presentes da live: ${lista.length}.`); }
     else log('O TikTok não mandou a lista de presentes; sigo com a lista gravada.');

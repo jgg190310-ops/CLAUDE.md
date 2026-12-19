@@ -24,7 +24,7 @@ function figura(g) {
   for (const campo of [g.giftImage, g.image, g.icon]) {
     const lista = campo && (campo.url || campo.urlList || campo.url_list);
     const u = Array.isArray(lista) ? lista[0] : lista;
-    if (typeof u === 'string' && u.startsWith('https://')) return u;
+    if (typeof u === 'string' && /^https?:\/\//.test(u)) return u.replace(/^http:/, 'https:');
   }
   return '';
 }

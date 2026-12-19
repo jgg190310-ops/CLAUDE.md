@@ -406,3 +406,18 @@ test('desligado, ninguém ganha presente e o jogo volta a ser pelo chat', () => 
   motor.presente(u(1), { nome: 'Rosa', moedas: 1, qtd: 2 });
   assert.equal(placarDe(motor.estado(), 'bra-fla'), 2);
 });
+
+test('a figura do presente é aprendida mesmo quando ele é reconhecido pelo número', () => {
+  const { motor, passar } = comPresentes();
+  motor.comando('iniciar');
+  motor.comando('presentesDaLive', { lista: [
+    { id: '5655', nome: 'Rose', moedas: 1, icone: '' }, { id: '6064', nome: 'GG', moedas: 1, icone: '' },
+    { id: '1', nome: 'Aa', moedas: 1, icone: '' }, { id: '2', nome: 'Bb', moedas: 1, icone: '' },
+  ] });
+  passar(10);
+  let e = motor.estado();
+  const daRosa = e.copa.times.find(id => e.copa.presentes[id].nome === 'Rosa');
+  assert.equal(e.copa.presentes[daRosa].icone, '');
+  motor.presente(u(1), { nome: 'Rose', moedas: 1, qtd: 1, id: '5655', icone: 'https://cdn.exemplo/rose.png' });
+  assert.equal(motor.estado().copa.presentes[daRosa].icone, 'https://cdn.exemplo/rose.png');
+});
