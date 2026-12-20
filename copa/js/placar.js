@@ -502,25 +502,6 @@ function eventos(e) {
   }
 }
 
-/* ---------- música de fundo ---------- */
-const COM_MUSICA = AO_VIVO && !qs.has('previa') && !!window.CopaMusica;
-let musicaAtiva = false, musicaFonte = '';
-function musica(e) {
-  if (!COM_MUSICA) return;
-  const quer = !!e.cfg.musica && e.cfg.volumeMusica > 0;
-  CopaMusica.volume(e.cfg.volumeMusica / 100);
-  const arquivos = window.musicasDaLive || [], fonte = arquivos.join('|');
-  if (quer && (!musicaAtiva || fonte !== musicaFonte)) { CopaMusica.ligar(arquivos); musicaAtiva = true; musicaFonte = fonte; }
-  else if (!quer && musicaAtiva) { CopaMusica.desligar(); musicaAtiva = false; }
-}
-if (COM_MUSICA) {
-  const dica = $('#musica-dica'), destravar = () => CopaMusica.desbloquear();
-  addEventListener('pointerdown', destravar);
-  addEventListener('keydown', destravar);
-  dica.addEventListener('click', destravar);
-  setInterval(() => { dica.hidden = !(musicaAtiva && CopaMusica.estado() === 'bloqueada'); }, 700);
-}
-
 /* ---------- desenha tudo ---------- */
 function desenhar() {
   const e = E;
@@ -536,7 +517,6 @@ function desenhar() {
   else if (vista === 'campeao') campeao(e);
   else espera(e);
   doadores(e);
-  musica(e);
   eventos(e);
   lance(e);
   relogio();
@@ -566,7 +546,6 @@ function conectar() {
     try { d = JSON.parse(m.data); } catch (_) { return; }
     if (d.t === 'ola') {
       Esc.logos = d.logos || {};
-      window.musicasDaLive = d.musicas || [];
       feito.jogos = feito.insc = feito.chave = feito.campeao = feito.doadores = '';
     } else if (d.t === 'estado') receber(d.e);
   };

@@ -22,6 +22,7 @@ if (!window.COPA_AO_VIVO) { // aberto sem o servidor (por exemplo, direto do arq
 let ws = null, E = null, P = null, desvio = 0;
 let cfgLida = false, fixos = [], revJogos = '';
 let foraDaFila = new Set(), filaVista = '';
+let arquivosMusica = [], musicaAqui = false;
 
 const enviar = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const cmd = (nome, dados) => enviar({ c: 'cmd', nome, dados: dados || {} });
@@ -32,7 +33,7 @@ function ligar() {
   ws.onmessage = m => {
     let d;
     try { d = JSON.parse(m.data); } catch (_) { return; }
-    if (d.t === 'ola') Esc.logos = d.logos || {};
+    if (d.t === 'ola') { Esc.logos = d.logos || {}; arquivosMusica = d.musicas || []; }
     else if (d.t === 'estado') { E = d.e; desvio = E.agora - Date.now(); copa(); }
     else if (d.t === 'painel') { P = d; painel(); }
   };
@@ -173,6 +174,8 @@ function copa() {
     : '<span class="nota">Nenhuma copa terminou ainda.</span>';
 
   if (!cfgLida) { cfgLida = true; lerCfg(e.cfg); }
+  if (document.activeElement !== $('#f-vol2')) $('#f-vol2').value = e.cfg.volumeMusica;
+  CopaMusica.volume(e.cfg.volumeMusica / 100);
   relogio();
 }
 
@@ -217,8 +220,6 @@ function lerCfg(c) {
   $('#f-bonus').checked = c.bonus;
   $('#f-chat').value = c.chatPontos;
   $('#f-chatint').value = c.chatIntervaloSeg;
-  $('#f-musica').checked = c.musica;
-  $('#f-vol').value = c.volumeMusica;
   $('#f-mimo').checked = c.presenteDoTime;
   $('#f-preco').value = c.precoPresente;
   foraDaFila = new Set(c.semPresente);
@@ -251,7 +252,7 @@ $('#cfg').addEventListener('submit', ev => {
     titulo: $('#f-titulo').value, tamanho: Number($('#f-tamanho').value),
     inscricaoSeg: Number($('#f-insc').value), jogoSeg: Number($('#f-jogo').value), finalSeg: Number($('#f-final').value),
     prorrogacaoSeg: Number($('#f-prorr').value), pontos: $('#f-pontos').value, curtidasPorGol: Number($('#f-curtidas').value),
-    chatPontos: Number($('#f-chat').value), chatIntervaloSeg: Number($('#f-chatint').value), musica: $('#f-musica').checked, volumeMusica: Number($('#f-vol').value),
+    chatPontos: Number($('#f-chat').value), chatIntervaloSeg: Number($('#f-chatint').value),
     bonus: $('#f-bonus').checked, presenteDoTime: $('#f-mimo').checked, precoPresente: Number($('#f-preco').value) || 1, semPresente: [...foraDaFila],
     ranking: $('#f-ranking').value, novaCopaAuto: $('#f-auto').checked,
     ligas: LIGAS.filter(l => $('#f-liga-' + l.id).checked).map(l => l.id), fixos,
@@ -260,6 +261,23 @@ $('#cfg').addEventListener('submit', ev => {
   aviso.textContent = 'Salvo.';
   setTimeout(() => { aviso.textContent = antes; if (E) lerCfg(E.cfg); }, 1400);
 });
+
+/* ---------- música de fundo: toca neste painel, depois do clique no botão ---------- */
+function pintarMusica() {
+  const b = $('#b-musica');
+  b.classList.toggle('ligado', musicaAqui);
+  b.textContent = musicaAqui ? '♪ Música ligada' : '♪ Ligar música';
+  b.title = musicaAqui ? 'Clique para desligar' : 'Clique para ligar a música de fundo da live';
+}
+$('#b-musica').addEventListener('click', () => {
+  musicaAqui = !musicaAqui;
+  if (musicaAqui) { CopaMusica.volume(Number($('#f-vol2').value) / 100); CopaMusica.ligar(arquivosMusica); CopaMusica.desbloquear(); }
+  else CopaMusica.desligar();
+  pintarMusica();
+});
+$('#f-vol2').addEventListener('input', ev => CopaMusica.volume(Number(ev.target.value) / 100));
+$('#f-vol2').addEventListener('change', ev => cmd('cfg', { volumeMusica: Number(ev.target.value) }));
+pintarMusica();
 
 ligar();
 })();

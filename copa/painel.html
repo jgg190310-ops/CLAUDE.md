@@ -10,6 +10,7 @@
 <body>
 <header class="topo">
   <h1>Copa das Torcidas <span>painel</span></h1>
+  <div class="musica-barra"><button class="b" id="b-musica" type="button">♪ Ligar música</button><label class="some" for="f-vol2">Volume da música</label><input id="f-vol2" type="range" min="0" max="100" step="5" value="35"></div>
   <span class="pilula" id="p-servidor">Ligando…</span>
 </header>
 
@@ -78,8 +79,6 @@
         <label for="f-curtidas">Curtidas por gol<input id="f-curtidas" type="number" min="0" max="100000" inputmode="numeric"><small>0 = curtida não vale</small></label>
         <label for="f-chat">Gols por comentário no chat<input id="f-chat" type="number" min="0" max="100" inputmode="numeric"><small>0 = comentar não vale gol</small></label>
         <label for="f-chatint">Intervalo entre comentários (s)<input id="f-chatint" type="number" min="1" max="600" inputmode="numeric"><small>por torcedor, para spam não valer</small></label>
-        <label class="marca" for="f-musica"><input id="f-musica" type="checkbox"> Música de fundo no placar</label>
-        <label for="f-vol">Volume da música (0 a 100)<input id="f-vol" type="number" min="0" max="100" inputmode="numeric"></label>
         <label for="f-ranking">Ranking de doadores por<select id="f-ranking"><option value="moedas">Moedas doadas</option><option value="gols">Gols marcados</option></select></label>
         <label class="marca" for="f-bonus"><input id="f-bonus" type="checkbox"> Bônus do presente grande: 100+ moedas vale 1,5× e 1000+ vale 2×</label>
         <label class="marca" for="f-auto"><input id="f-auto" type="checkbox"> Começar outra copa sozinho quando acabar</label>
@@ -154,6 +153,7 @@
 <script src="js/presentes.js"></script>
 <script src="js/motor.js"></script>
 <script src="js/escudos.js"></script>
+<script src="js/musica.js"></script>
 <script src="js/painel.js"></script>
 </body>
 </html>

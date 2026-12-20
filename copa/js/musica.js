@@ -7,8 +7,9 @@
       eles tocam em sequência no lugar da gerada. Use só música livre de direitos: o TikTok
       silencia ou derruba live com música comercial.
 
-   O navegador só deixa tocar som depois de um clique na página. Por isso o placar mostra
-   um aviso pequeno até alguém clicar nele uma vez. */
+   Quem toca é o PAINEL (a página que você já usa): o botão "Ligar música" dá o clique que o
+   navegador exige. O som sai pelo alto-falante do computador; no TikTok LIVE Studio, o
+   som do computador precisa estar ligado para a live ouvir. */
 (function (raiz) {
 'use strict';
 
@@ -99,7 +100,7 @@ const M = { ctx: null, mestre: null, buf: null, passo: 0, prox: 0, timer: null, 
 const A = { el: null, lista: [], i: 0 };
 
 function agendar() {
-  const ate = M.ctx.currentTime + 0.3;
+  const ate = M.ctx.currentTime + 1.6; // folga para quando a aba fica em segundo plano e o navegador atrasa os relógios
   while (M.prox < ate) {
     passoDaMusica(M.ctx, M.mestre, M.buf, M.prox, M.passo);
     M.prox += SEG;
@@ -139,7 +140,7 @@ function ligar(arquivos) {
       M.mestre.gain.value = M.vol;
       M.buf = ruido(M.ctx);
       M.prox = M.ctx.currentTime + 0.1;
-      M.timer = setInterval(agendar, 60);
+      M.timer = setInterval(agendar, 200);
     }
     M.ctx.resume();
   } catch (_) { M.quer = false; }

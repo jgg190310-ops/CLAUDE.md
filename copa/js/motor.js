@@ -31,8 +31,7 @@ const PADRAO = {
   semPresente: [],        // presentes que não entram nessa distribuição
   chatPontos: 1,          // gols por comentário no chat (0 = comentário não vale)
   chatIntervaloSeg: 3,    // cada torcedor pontua no máximo uma vez neste intervalo
-  musica: true,           // música de fundo no placar
-  volumeMusica: 35,       // 0 a 100
+  volumeMusica: 35,       // volume da música de fundo (0 a 100); quem toca é o painel
   curtidasPorGol: 0,      // 0 = curtida não vale gol
   ranking: 'moedas',      // ordem do ranking de doadores: 'moedas' ou 'gols'
   novaCopaAuto: true,     // acabou uma copa, começa outra
@@ -97,7 +96,6 @@ function criarMotor(opc) {
     r.semPresente = [...new Set((Array.isArray(r.semPresente) ? r.semPresente : []).map(limpar).filter(Boolean))].slice(0, 200);
     r.chatPontos = entre(r.chatPontos, 0, 100, 1);
     r.chatIntervaloSeg = entre(r.chatIntervaloSeg, 1, 600, 3);
-    r.musica = !!r.musica;
     r.volumeMusica = entre(r.volumeMusica, 0, 100, 35);
     r.curtidasPorGol = entre(r.curtidasPorGol, 0, 100000, 0);
     r.ranking = r.ranking === 'gols' ? 'gols' : 'moedas';

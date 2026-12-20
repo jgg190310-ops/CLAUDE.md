@@ -55,9 +55,8 @@ O LIVE Studio não aceita `localhost` como link, então o placar entra por **cap
 7. No Chrome, abra `http://localhost:3000/` e deixe a janela estreita e alta (em pé), ou aperte F11.
 8. No LIVE Studio: **Adicionar fonte → Captura de janela →** escolha a janela do Chrome com o placar → **Adicionar**.
 9. Esconda a câmera (ícone de olho) se não for usar. Selecione a fonte do Chrome e use o ícone de **cortar** para tirar a barra do navegador; depois arraste os cantos para o placar preencher a tela.
-10. **Não minimize** a janela do Chrome com o placar durante a live. Clique **uma vez** dentro
-    dela para liberar a música (o navegador só toca som depois de um clique); o aviso
-    "Clique aqui para ligar a música" some sozinho.
+10. **Não minimize** a janela do Chrome com o placar durante a live. A música não
+    depende dessa janela: ela liga no painel (veja a seção Música de fundo).
 
 **Entrar ao vivo**
 11. Clique em **Iniciar LIVE** no LIVE Studio.
@@ -111,15 +110,19 @@ A copa fica salva: se o servidor fechar no meio, ele volta de onde parou.
 
 ## Música de fundo
 
-- O placar toca uma música própria, gerada por ele (batida, baixo e melodia), sem direitos
-  autorais. Liga, desliga e muda o volume no painel, em **Configurar**.
+- A música toca **no painel**, não no placar. No alto do painel há o botão **♪ Ligar música**
+  e, ao lado, o volume. Clique no botão uma vez para ligar; clique de novo para desligar.
+  Deixe a aba do painel aberta durante a live (pode ficar em segundo plano).
+- É uma música própria, gerada pelo navegador (batida, baixo e melodia), sem direitos
+  autorais. Isso importa porque o TikTok silencia ou derruba live com música comercial.
 - O som sai pelo seu computador. No TikTok LIVE Studio, confira se o ícone de som do
   computador (o alto-falante, na barra de baixo) está ligado, senão a live não ouve. Ele
   também leva qualquer outro som do PC, como notificações.
 - Para usar músicas suas, salve mp3, ogg, wav ou m4a na pasta `musica/` e reabra o
-  servidor: elas tocam em sequência no lugar da gerada. Use só música livre de direitos,
-  porque o TikTok silencia ou derruba live com música comercial. A pasta não vai para o GitHub.
-- A pré-visualização do painel e a demonstração do site não tocam música.
+  servidor: elas tocam em sequência no lugar da gerada. Use só música livre de direitos.
+  A pasta não vai para o GitHub.
+- Se abrir o painel em outro aparelho (celular), a música só toca nele se você clicar no
+  botão lá.
 
 ## Os presentes
 

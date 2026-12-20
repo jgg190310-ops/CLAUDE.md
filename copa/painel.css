@@ -19,9 +19,11 @@ html, body { margin: 0; background: var(--fundo); color: var(--texto); font: 500
 [hidden] { display: none !important; }
 .some { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--linha); position: sticky; top: 0; background: rgba(7, 11, 24, .96); z-index: 5; }
+.topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 14px 18px; border-bottom: 1px solid var(--linha); position: sticky; top: 0; background: rgba(7, 11, 24, .96); z-index: 5; }
 .topo h1 { margin: 0; font: 900 26px/1 var(--f-num); letter-spacing: .04em; text-transform: uppercase; }
 .topo h1 span { color: var(--ouro); }
+.musica-barra { display: flex; align-items: center; gap: 10px; }
+.musica-barra input[type="range"] { width: 110px; min-height: 0; padding: 0; accent-color: var(--ouro); }
 .pilula { padding: 5px 12px; border-radius: 999px; background: var(--cartao); border: 1px solid var(--linha); font-size: 14px; white-space: nowrap; }
 .pilula[data-e="ok"] { color: var(--vivo); border-color: rgba(61, 242, 164, .45); }
 .pilula[data-e="erro"] { color: var(--alerta); border-color: rgba(255, 91, 107, .5); }
