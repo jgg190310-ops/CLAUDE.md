@@ -3,3 +3,8 @@ scratchpad/
 node_modules/
 .wrangler/
 .dev.vars
+copa/servidor/dados/
+copa/logos/*
+!copa/logos/LEIA-ME.txt
+copa/musica/*
+!copa/musica/LEIA-ME.txt

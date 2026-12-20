@@ -1,0 +1,8 @@
+Músicas suas (opcional)
+
+O placar já toca uma música própria, gerada por ele, sem direitos autorais.
+Para tocar as suas, salve aqui arquivos mp3, ogg, wav ou m4a. Eles tocam em sequência
+no lugar da música gerada. Feche e abra o servidor da copa depois de colocar os arquivos.
+
+Use só música livre de direitos: o TikTok silencia ou derruba live com música comercial.
+Esta pasta não vai para o GitHub.
