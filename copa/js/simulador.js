@@ -46,6 +46,10 @@ function criar(motor, times, opc) {
     }
     if (r.fase !== 'jogo' && r.fase !== 'prorrogacao') return;
     if (!r.abertos.length) return;
+    if (r.fase === 'jogo' && sorte() < 0.35) { // comentários no chat, que também valem gol
+      const quem = bots.filter(b => b.time && r.abertos.includes(b.time));
+      if (quem.length) motor.chat(um(quem), um(['vamos', 'bora', 'gol', 'vai time', 'forca']));
+    }
     // na prorrogação quase ninguém marca: o gol de ouro tem de demorar um pouco
     let vezes = r.fase === 'prorrogacao' ? (sorte() < 0.05 ? 1 : 0) : 1 + (sorte() < 0.4 ? 1 : 0);
     while (vezes-- > 0) {

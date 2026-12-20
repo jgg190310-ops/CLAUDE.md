@@ -55,8 +55,8 @@ function salvar() {
 setInterval(salvar, 5000);
 
 /* ---------- arquivos do placar e do painel ---------- */
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
-const PASTAS = ['js', 'fontes', 'logos'];
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4' };
+const PASTAS = ['js', 'fontes', 'logos', 'musica'];
 const SOLTOS = ['index.html', 'painel.html', 'copa.css', 'painel.css'];
 const AO_VIVO = '<script>window.COPA_AO_VIVO=true</script>';
 
@@ -69,6 +69,14 @@ function logos() {
     }
   } catch (_) {}
   return mapa;
+}
+
+function musicas() {
+  try {
+    return fs.readdirSync(path.join(RAIZ, 'musica'))
+      .filter(f => ['.mp3', '.ogg', '.wav', '.m4a'].includes(path.extname(f).toLowerCase()) && !f.startsWith('.'))
+      .sort().map(f => 'musica/' + encodeURIComponent(f));
+  } catch (_) { return []; }
 }
 
 function servir(req, res) {
@@ -111,7 +119,7 @@ servidor.on('upgrade', (req, soquete, cabeca) => {
     ws.liberado = painel && !SENHA;
     ws.on('message', bruto => { if (ws.painel) recado(ws, bruto); });
     ws.on('error', () => {});
-    mandar(ws, { t: 'ola', logos: logos() });
+    mandar(ws, { t: 'ola', logos: logos(), musicas: musicas() });
     mandar(ws, { t: 'estado', e: motor.estado() });
     if (painel) mandar(ws, infoPainel(ws));
   });

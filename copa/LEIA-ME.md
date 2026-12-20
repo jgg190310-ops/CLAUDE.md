@@ -23,12 +23,16 @@ Premier League, Ligue 1, Liga Saudita, Liga Portugal, Serie A italiana e Bundesl
    de 100 moedas para cima vale 1,5× e de 1000 para cima vale em dobro. O presente
    caro vai para o time que a pessoa escolheu (pelo presente do time ou pelo chat) e
    ganha a faixa "Golaço" no placar.
-5. **Empate** vai para a prorrogação com **gol de ouro**: quem marcar primeiro passa.
+5. **Comentar no chat também vale gol.** Quem já escolheu um time marca gol para ele a
+   cada comentário, no máximo uma vez a cada 3 segundos por pessoa (para spam não valer).
+   Assim quem não manda presente também participa. No painel dá para mudar quantos gols
+   vale cada comentário e o intervalo, ou desligar (0).
+6. **Empate** vai para a prorrogação com **gol de ouro**: quem marcar primeiro passa.
    Se ninguém marcar, pênaltis (sorteio).
-6. **Nenhum presente se perde.** Se a pessoa ainda não escolheu time, ou o time dela
+7. **Nenhum presente se perde.** Se a pessoa ainda não escolheu time, ou o time dela
    não está jogando naquele momento, os gols ficam guardados e entram quando ela
    escolher um time em campo ou quando o time dela voltar a jogar.
-7. **Top doadores**: ranking de quem mais doou na live, com o escudo do time de cada um.
+8. **Top doadores**: ranking de quem mais doou na live, com o escudo do time de cada um.
 
 Para trocar de time basta mandar o presente do outro, ou digitar o nome ("sou vasco").
 
@@ -51,7 +55,9 @@ O LIVE Studio não aceita `localhost` como link, então o placar entra por **cap
 7. No Chrome, abra `http://localhost:3000/` e deixe a janela estreita e alta (em pé), ou aperte F11.
 8. No LIVE Studio: **Adicionar fonte → Captura de janela →** escolha a janela do Chrome com o placar → **Adicionar**.
 9. Esconda a câmera (ícone de olho) se não for usar. Selecione a fonte do Chrome e use o ícone de **cortar** para tirar a barra do navegador; depois arraste os cantos para o placar preencher a tela.
-10. **Não minimize** a janela do Chrome com o placar durante a live.
+10. **Não minimize** a janela do Chrome com o placar durante a live. Clique **uma vez** dentro
+    dela para liberar a música (o navegador só toca som depois de um clique); o aviso
+    "Clique aqui para ligar a música" some sozinho.
 
 **Entrar ao vivo**
 11. Clique em **Iniciar LIVE** no LIVE Studio.
@@ -103,6 +109,18 @@ A copa fica salva: se o servidor fechar no meio, ele volta de onde parou.
 - Escudos oficiais são marcas dos clubes: use só na sua própria live. A pasta `logos/` não
   vai para o GitHub e não deve entrar num produto vendido.
 
+## Música de fundo
+
+- O placar toca uma música própria, gerada por ele (batida, baixo e melodia), sem direitos
+  autorais. Liga, desliga e muda o volume no painel, em **Configurar**.
+- O som sai pelo seu computador. No TikTok LIVE Studio, confira se o ícone de som do
+  computador (o alto-falante, na barra de baixo) está ligado, senão a live não ouve. Ele
+  também leva qualquer outro som do PC, como notificações.
+- Para usar músicas suas, salve mp3, ogg, wav ou m4a na pasta `musica/` e reabra o
+  servidor: elas tocam em sequência no lugar da gerada. Use só música livre de direitos,
+  porque o TikTok silencia ou derruba live com música comercial. A pasta não vai para o GitHub.
+- A pré-visualização do painel e a demonstração do site não tocam música.
+
 ## Os presentes
 
 - A lista de presentes (nome e preço) veio da gravação da tela de presentes do TikTok
@@ -139,6 +157,7 @@ js/presentes.js          os presentes do TikTok (nome e preço)
 js/motor.js              as regras da copa (inscrição, presentes, gols, empate, campeão)
 js/placar.js             o desenho do placar
 js/escudos.js            os escudos
+js/musica.js             a música de fundo
 js/simulador.js          a torcida de mentira
 servidor/servidor.js     liga TikTok, placar e painel
 servidor/tiktok.js       leitura dos presentes do TikTok

@@ -215,6 +215,10 @@ function lerCfg(c) {
   $('#f-ranking').value = c.ranking;
   $('#f-auto').checked = c.novaCopaAuto;
   $('#f-bonus').checked = c.bonus;
+  $('#f-chat').value = c.chatPontos;
+  $('#f-chatint').value = c.chatIntervaloSeg;
+  $('#f-musica').checked = c.musica;
+  $('#f-vol').value = c.volumeMusica;
   $('#f-mimo').checked = c.presenteDoTime;
   $('#f-preco').value = c.precoPresente;
   foraDaFila = new Set(c.semPresente);
@@ -247,6 +251,7 @@ $('#cfg').addEventListener('submit', ev => {
     titulo: $('#f-titulo').value, tamanho: Number($('#f-tamanho').value),
     inscricaoSeg: Number($('#f-insc').value), jogoSeg: Number($('#f-jogo').value), finalSeg: Number($('#f-final').value),
     prorrogacaoSeg: Number($('#f-prorr').value), pontos: $('#f-pontos').value, curtidasPorGol: Number($('#f-curtidas').value),
+    chatPontos: Number($('#f-chat').value), chatIntervaloSeg: Number($('#f-chatint').value), musica: $('#f-musica').checked, volumeMusica: Number($('#f-vol').value),
     bonus: $('#f-bonus').checked, presenteDoTime: $('#f-mimo').checked, precoPresente: Number($('#f-preco').value) || 1, semPresente: [...foraDaFila],
     ranking: $('#f-ranking').value, novaCopaAuto: $('#f-auto').checked,
     ligas: LIGAS.filter(l => $('#f-liga-' + l.id).checked).map(l => l.id), fixos,

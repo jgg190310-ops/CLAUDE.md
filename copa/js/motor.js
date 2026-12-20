@@ -29,6 +29,10 @@ const PADRAO = {
   presenteDoTime: true,   // cada time ganha um presente barato, mostrado ao lado do escudo
   precoPresente: 1,       // preço (em moedas) dos presentes que vão para os times
   semPresente: [],        // presentes que não entram nessa distribuição
+  chatPontos: 1,          // gols por comentário no chat (0 = comentário não vale)
+  chatIntervaloSeg: 3,    // cada torcedor pontua no máximo uma vez neste intervalo
+  musica: true,           // música de fundo no placar
+  volumeMusica: 35,       // 0 a 100
   curtidasPorGol: 0,      // 0 = curtida não vale gol
   ranking: 'moedas',      // ordem do ranking de doadores: 'moedas' ou 'gols'
   novaCopaAuto: true,     // acabou uma copa, começa outra
@@ -91,6 +95,10 @@ function criarMotor(opc) {
     r.presenteDoTime = !!r.presenteDoTime;
     r.precoPresente = entre(r.precoPresente, 1, 1000, 1);
     r.semPresente = [...new Set((Array.isArray(r.semPresente) ? r.semPresente : []).map(limpar).filter(Boolean))].slice(0, 200);
+    r.chatPontos = entre(r.chatPontos, 0, 100, 1);
+    r.chatIntervaloSeg = entre(r.chatIntervaloSeg, 1, 600, 3);
+    r.musica = !!r.musica;
+    r.volumeMusica = entre(r.volumeMusica, 0, 100, 35);
     r.curtidasPorGol = entre(r.curtidasPorGol, 0, 100000, 0);
     r.ranking = r.ranking === 'gols' ? 'gols' : 'moedas';
     r.novaCopaAuto = !!r.novaCopaAuto;
@@ -346,13 +354,13 @@ function criarMotor(opc) {
     return `${nome} diminui: ${eu} a ${ele}`;
   }
 
-  function gol(ref, pts, r, uid, presente) {
+  function gol(ref, pts, r, uid, presente, quieto) {
     const { j, lado } = ref;
     const antes = [j.pa, j.pb];
     const time = lado === 'a' ? j.a : j.b;
     somar(ref, pts, r, uid);
     const txt = lance(j, lado, antes);
-    narrar(txt, time);
+    if (!quieto) narrar(txt, time); // comentário no chat vale gol, mas não fala no lance a lance
     ev('gol', {
       r: m.copa.rodada, j: j.i, lado, time, pts, pa: j.pa, pb: j.pb, txt,
       nome: r ? r.nome : '', foto: r ? r.foto : '', presente: presente || '',
@@ -411,14 +419,28 @@ function criarMotor(opc) {
     return fim;
   }
 
+  /* comentário no chat vale gol para o time da pessoa, no máximo uma vez a cada intervalo */
+  function comentarioGol(uid, r, texto) {
+    const pts = m.cfg.chatPontos;
+    if (!pts || (m.fase !== 'jogo' && m.fase !== 'prorrogacao') || !String(texto == null ? '' : texto).trim()) return false;
+    const ref = r.t && aberto(r.t);
+    if (!ref) return false;
+    const t = agora();
+    if (r.ultCom && t - r.ultCom < m.cfg.chatIntervaloSeg * 1000) return false;
+    r.ultCom = t;
+    gol(ref, pts, r, uid, 'comentário', true);
+    return true;
+  }
+
   function chat(u, texto) {
     if (!u || u.id == null) return null;
-    const r = torcedor(u);
+    const uid = String(u.id), r = torcedor(u);
     const t = acharTime(texto, !!r.t);
-    if (!t) return null;
-    escolher(String(u.id), r, t.id);
-    mudou();
-    return t.id;
+    let mexeu = false;
+    if (t) { escolher(uid, r, t.id); mexeu = true; }
+    if (comentarioGol(uid, r, texto)) mexeu = true;
+    if (mexeu) mudou();
+    return t ? t.id : null;
   }
 
   /* ---------- a copa ---------- */
@@ -632,7 +654,7 @@ function criarMotor(opc) {
   function ranking(n) {
     const campo = m.cfg.ranking === 'gols' ? 'tot' : 'moedas';
     const lista = [];
-    for (const r of m.torcida.values()) if (r.tot > 0 || r.cart > 0) lista.push(r);
+    for (const r of m.torcida.values()) if (r[campo] > 0) lista.push(r); // quem só comenta no chat não entra no ranking de moedas
     lista.sort((x, y) => y[campo] - x[campo] || y.tot - x.tot);
     return lista.slice(0, n).map(r => ({ nome: r.nome, foto: r.foto, time: r.t, v: r[campo], gols: r.tot }));
   }

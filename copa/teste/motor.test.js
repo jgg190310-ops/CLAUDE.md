@@ -9,7 +9,7 @@ const { criarMotor } = require('../js/motor.js');
 /* relógio e sorte controlados, para o teste dar sempre o mesmo resultado.
    Os testes antigos valem para a escolha do time pelo chat, com todo presente valendo 1 gol;
    os do fim do arquivo ligam o presente de cada time e o presente caro valendo mais. */
-const ANTIGO = { pontos: 'presente', presenteDoTime: false };
+const ANTIGO = { pontos: 'presente', presenteDoTime: false, chatPontos: 0 };
 function montar(cfg) {
   let t = 1000000, semente = 7;
   const sorte = () => { semente = (semente * 16807) % 2147483647; return (semente - 1) / 2147483646; };
@@ -420,4 +420,59 @@ test('a figura do presente é aprendida mesmo quando ele é reconhecido pelo nú
   assert.equal(e.copa.presentes[daRosa].icone, '');
   motor.presente(u(1), { nome: 'Rose', moedas: 1, qtd: 1, id: '5655', icone: 'https://cdn.exemplo/rose.png' });
   assert.equal(motor.estado().copa.presentes[daRosa].icone, 'https://cdn.exemplo/rose.png');
+});
+
+/* ---------- comentário no chat vale gol ---------- */
+const comChat = cfg => montar(Object.assign({ tamanho: 4, inscricaoSeg: 0, fixos: QUATRO, chatPontos: 1, chatIntervaloSeg: 3 }, cfg));
+
+test('comentar no chat vale gol para o time da pessoa, uma vez por intervalo', () => {
+  const { motor, passar } = comChat();
+  motor.comando('iniciar');
+  passar(10);
+  motor.chat(u(1, 'Ana'), 'flamengo');                 // escolhe o time e já pontua
+  assert.equal(placarDe(motor.estado(), 'bra-fla'), 1);
+  motor.chat(u(1, 'Ana'), 'vamos!');                   // dentro do intervalo: não vale
+  assert.equal(placarDe(motor.estado(), 'bra-fla'), 1);
+  passar(3);
+  motor.chat(u(1, 'Ana'), 'vamos!');                   // passou o intervalo
+  assert.equal(placarDe(motor.estado(), 'bra-fla'), 2);
+  motor.chat(u(2, 'Bia'), 'forca flamengo');           // outra pessoa pontua à parte
+  assert.equal(placarDe(motor.estado(), 'bra-fla'), 3);
+});
+
+test('comentário não vale fora do jogo, sem time, ou com a opção desligada', () => {
+  const a = comChat();
+  a.motor.comando('iniciar');
+  a.motor.chat(u(1), 'flamengo');                      // sorteio: ainda não é jogo
+  a.passar(10);
+  assert.equal(placarDe(a.motor.estado(), 'bra-fla'), 0);
+  a.motor.chat(u(9, 'Sem time'), 'oi gente');          // não escolheu time
+  const e = a.motor.estado();
+  assert.ok(jogosDaVez(e).every(j => j.pa + j.pb === 0));
+  const b = comChat({ chatPontos: 0 });
+  b.motor.comando('iniciar');
+  b.passar(10);
+  b.motor.chat(u(1), 'flamengo');
+  b.motor.chat(u(1), 'vamos');
+  b.passar(5);
+  b.motor.chat(u(1), 'vamos');
+  assert.equal(placarDe(b.motor.estado(), 'bra-fla'), 0);
+});
+
+test('quem só comenta não aparece no ranking de moedas, mas aparece no de gols', () => {
+  const { motor, passar } = comChat();
+  motor.comando('iniciar');
+  passar(10);
+  motor.chat(u(1, 'Ana'), 'flamengo');
+  assert.equal(motor.estado().ranking.length, 0);
+  motor.comando('cfg', { ranking: 'gols' });
+  assert.deepEqual(motor.estado().ranking.map(r => [r.nome, r.v]), [['Ana', 1]]);
+});
+
+test('o comentário vale mais de um gol quando configurado', () => {
+  const { motor, passar } = comChat({ chatPontos: 5 });
+  motor.comando('iniciar');
+  passar(10);
+  motor.chat(u(1), 'flamengo');
+  assert.equal(placarDe(motor.estado(), 'bra-fla'), 5);
 });

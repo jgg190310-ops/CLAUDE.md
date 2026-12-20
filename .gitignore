@@ -6,3 +6,5 @@ node_modules/
 copa/servidor/dados/
 copa/logos/*
 !copa/logos/LEIA-ME.txt
+copa/musica/*
+!copa/musica/LEIA-ME.txt
